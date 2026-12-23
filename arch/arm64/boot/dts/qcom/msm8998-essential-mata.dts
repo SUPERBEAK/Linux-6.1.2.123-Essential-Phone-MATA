@@ -208,6 +208,20 @@
 
 &tlmm {
 	gpio-reserved-ranges = <0 4>, <81 4>;
+
+	blsp1_spi5_default: blsp1-spi5-default {
+		pins = "gpio85", "gpio86", "gpio87", "gpio88";
+		function = "blsp_spi5";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	ts_active: ts-active {
+		pins = "gpio89";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+	};
 };
 
 &pmi8998_wled {
@@ -256,6 +270,13 @@
 
 &blsp2_i2c3 {
 	status = "okay";
+
+	speaker_amp: audio-codec@34 {
+		compatible = "nxp,tfa9891";
+		reg = <0x34>;
+		vddd-supply = <&vreg_s4a_1p8>;
+		#sound-dai-cells = <0>;
+	};
 };
 
 &adreno_gpu {
@@ -394,6 +415,8 @@
 		clocks = <&gcc GCC_BLSP1_QUP5_SPI_APPS_CLK>,
 			 <&gcc GCC_BLSP1_AHB_CLK>;
 		clock-names = "core", "iface";
+		pinctrl-names = "default";
+		pinctrl-0 = <&blsp1_spi5_default &ts_active>;
 		#address-cells = <1>;
 		#size-cells = <0>;
 		status = "okay";
