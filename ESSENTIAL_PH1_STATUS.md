@@ -20,7 +20,7 @@
 | **Battery Fuel Gauge** | **Working** | `pmi8998_fg` (`qcom_fg`, `/sys/class/power_supply/bms`) — accurate percentage, voltage, temperature, and charging status |
 | **Speaker Audio** | **Working** | ADSP APR (`q6afe`/`q6asm`/`q6adm`/`q6routing`) → `QUATERNARY_MI2S_RX` → `TFA9891` amp + ALSA UCM2 + PipeWire |
 | **Bluetooth** | **Working** | `WCN3990` (`hci0` `UP RUNNING`, `qca/crbtfw21.tlv` + `qca/crnv21.bin`) |
-| **Wi-Fi (2.4 GHz & 5 GHz)** | **Working** | `WCN3990` (`ath10k_snoc` `wlan0`, 802.11ac 2.4/5 GHz, verified DHCP + HTTPS) |
+| **Wi-Fi (2.4 GHz & 5 GHz)** | **Working** | `WCN3990` (`ath10k_snoc` `wlan0`, 802.11ac 2.4/5 GHz, verified DHCP + HTTPS + clean disconnect/toggle & seamless handover to 4G LTE) |
 | **MPSS Cellular Modem** | **Working** | `4080000.remoteproc` boots cleanly with zero crashes after assigning `essential_nv` (`0xa0000000`, 8 MB) to `QCOM_SCM_VMID_MSS_MSA` |
 | **SIM Card Slot** | **Working** | Active physical Verizon SIM (`311-480`) detected on cold boot (`/org/freedesktop/ModemManager1/SIM/0`, IMSI/ICCID/own number) via `libmata-qmi-uim-fix.so` (`card_state = 0x4e` → `PRESENT`) |
 | **4G LTE Cellular Data** | **Working** | Dual-stack IPv4 & IPv6 on `rmnet_ipa0` / `qmapmux0.1` (`apn=vzwinternet`) auto-connects on cold boot; verified `0%` packet loss (`58 ms` IPv4 / `64 ms` IPv6) and pure-LTE TLS 1.3 HTTPS (`https://one.one.one.one/cdn-cgi/trace`) |
@@ -32,7 +32,6 @@
 
 ## Known Issues & Remaining Bringup Items
 
-- **Wi-Fi Disconnect / Roaming (`ath10k_snoc`):** Disconnecting from a WPA2 AP triggers a WCN3990 firmware fault during WMI hardware key removal (`err_qdi.c:450:EX:wlan_process`), resetting MPSS (`4080000.remoteproc`).
 - **System Suspend (`s2idle`):** Idle system suspend is currently masked (`sleep.target`/`suspend.target`) pending WCN3990/MPSS suspend-resume fixes.
 - **Not Yet Brought Up / Verified:**
   - Voice calls / VoLTE earpiece & microphone audio routing
@@ -58,3 +57,4 @@
 11. `0011` — Assign `essential_nv` (`0xa0000000`) to `QCOM_SCM_VMID_MSS_MSA` (fixes MPSS modem & Wi-Fi)
 12. `0012` — IPA v3.1 filter-table zero-rule init, ep9 filter flag, and `IPA_CMD_HDR_INIT_SYSTEM` (fixes `16c0000.iommu` `0x38` SMMU fault)
 13. `0013` — IPA v3.1 / GSI v1.x `CH_C_QOS.WRR_WEIGHT = 1` (fixes RE arbiter starvation after 1st TRE) & `pm_runtime_forbid` on IPA `< v4.0` (fixes `SUSPEND_EN` vs `ipa_isr_thread` deadlock)
+14. `0014` — `ath10k`: fix WCN3990 `wlan_process` crash on STA disconnect/radio toggle (junk-key pairwise `DISABLE_KEY`, `VDEV_STOP` before `PEER_DELETE`, skip post-`VDEV_DOWN` `txbf` recalc)
