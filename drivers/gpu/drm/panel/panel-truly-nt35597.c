@@ -521,12 +521,12 @@ static int truly_nt35597_panel_add(struct truly_nt35597 *ctx)
 }
 
 static const struct drm_display_mode qcom_sdm845_mtp_2k_mode = {
-	.name = "1440x2560",
+	.name = "1312x2560",
 	.clock = 274333,
-	.hdisplay = 1440,
-	.hsync_start = 1440 + 104,
-	.hsync_end = 1440 + 104 + 12,
-	.htotal = 1440 + 104 + 12 + 36,
+	.hdisplay = 1312,
+	.hsync_start = 1312 + 104,
+	.hsync_end = 1312 + 104 + 12,
+	.htotal = 1312 + 104 + 12 + 36,
 	.vdisplay = 2560,
 	.vsync_start = 2560 + 156,
 	.vsync_end = 2560 + 156 + 1,
@@ -568,8 +568,8 @@ static const struct cmd_set mata_panel_on_cmds[] = {
 };
 
 static const struct nt35597_config nt35597_dir = {
-	.width_mm = 74,
-	.height_mm = 131,
+	.width_mm = 66,
+	.height_mm = 129,
 	.panel_name = "essential_mata_nt35597_dsc_cmd",
 	.dm = &qcom_sdm845_mtp_2k_mode,
 	.panel_on_cmds = mata_panel_on_cmds,

@@ -850,6 +850,11 @@ static int dpu_plane_atomic_check(struct drm_plane *plane,
 	pipe_cfg->src_rect.y2 >>= 16;
 
 	pipe_cfg->dst_rect = new_plane_state->dst;
+	if (crtc_state->mode.hdisplay == 1312 &&
+	    crtc_state->adjusted_mode.hdisplay == 1440) {
+		pipe_cfg->dst_rect.x1 += 64;
+		pipe_cfg->dst_rect.x2 += 64;
+	}
 
 	fb_rect.x2 = new_plane_state->fb->width;
 	fb_rect.y2 = new_plane_state->fb->height;

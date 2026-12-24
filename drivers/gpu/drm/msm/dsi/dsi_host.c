@@ -2532,6 +2532,9 @@ enum drm_mode_status msm_dsi_host_check_dsc(struct mipi_dsi_host *host,
 	int pic_width = mode->hdisplay;
 	int pic_height = mode->vdisplay;
 
+	if (pic_width == 1312 && pic_height == 2560)
+		pic_width = 1440;
+
 	if (!msm_host->dsc)
 		return MODE_OK;
 

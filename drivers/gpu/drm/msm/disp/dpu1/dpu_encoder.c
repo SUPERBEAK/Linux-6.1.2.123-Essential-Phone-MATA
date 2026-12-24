@@ -687,6 +687,13 @@ static int dpu_encoder_virt_atomic_check(
 	disp_info = &dpu_enc->disp_info;
 	dpu_kms = to_dpu_kms(priv->kms);
 	adj_mode = &crtc_state->adjusted_mode;
+	if (adj_mode->hdisplay == 1312 && adj_mode->vdisplay == 2560) {
+		adj_mode->hdisplay = 1440;
+		adj_mode->hsync_start = 1440 + 104;
+		adj_mode->hsync_end = 1440 + 104 + 12;
+		adj_mode->htotal = 1440 + 104 + 12 + 36;
+		drm_mode_set_crtcinfo(adj_mode, 0);
+	}
 	global_state = dpu_kms_get_global_state(crtc_state->state);
 	if (IS_ERR(global_state))
 		return PTR_ERR(global_state);
