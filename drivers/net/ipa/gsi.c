@@ -828,7 +828,11 @@ static void gsi_channel_program(struct gsi_channel *channel, bool doorbell)
 	struct gsi_channel_scratch_gpi *gpi;
 	struct gsi *gsi = channel->gsi;
 	const struct reg *reg;
-	u32 wrr_weight = 0;
+	/* Non-command channels get priority weight 1 (WRR_WEIGHT=0 is invalid
+	 * on GSI v1.x / IPA v3.1 and starves the RE round-robin arbiter after
+	 * the initial TRE).
+	 */
+	u32 wrr_weight = 1;
 	u32 offset;
 	u32 val;
 

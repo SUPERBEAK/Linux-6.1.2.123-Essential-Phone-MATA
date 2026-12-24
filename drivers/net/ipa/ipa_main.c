@@ -911,6 +911,14 @@ static int ipa_probe(struct platform_device *pdev)
 	if (ret)
 		goto err_deconfig;
 done:
+	/* Prior to IPA v4.0, RX endpoint suspend sets ENDP_INIT_CTRL
+	 * SUSPEND_EN, which stalls the IPA pipeline and fires TX_SUSPEND
+	 * if traffic arrives while ipa_runtime_suspend() is still running,
+	 * deadlocking gsi_channel_trans_quiesce() against ipa_isr_thread()'s
+	 * pm_runtime_get_sync().  Keep IPA runtime-active on v3.x.
+	 */
+	if (ipa->version < IPA_VERSION_4_0)
+		pm_runtime_forbid(dev);
 	pm_runtime_mark_last_busy(dev);
 	(void)pm_runtime_put_autosuspend(dev);
 
@@ -988,6 +996,8 @@ static void ipa_remove(struct platform_device *pdev)
 
 	ipa_deconfig(ipa);
 out_power_put:
+	if (ipa->version < IPA_VERSION_4_0)
+		pm_runtime_allow(dev);
 	pm_runtime_put_noidle(dev);
 	ipa_smp2p_exit(ipa);
 	ipa_table_exit(ipa);
