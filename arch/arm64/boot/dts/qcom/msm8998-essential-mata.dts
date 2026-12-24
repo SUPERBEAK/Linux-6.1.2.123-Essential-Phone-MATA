@@ -448,3 +448,11 @@
 	qcom,battery-capacity-ua = <3040000>;
 };
 
+
+&apc_cprh {
+	status = "okay";
+};
+
+&cpufreq_hw {
+	status = "okay";
+};
