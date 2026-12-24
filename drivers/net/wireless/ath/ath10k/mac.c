@@ -290,15 +290,12 @@ static int ath10k_send_key(struct ath10k_vif *arvif,
 		key->flags |= IEEE80211_KEY_FLAG_GENERATE_IV;
 
 	if (cmd == DISABLE_KEY) {
-		if (flags & WMI_KEY_GROUP) {
-			/* Not all hardware handles group-key deletion operation
-			 * correctly. Replace the key with a junk value to invalidate it.
-			 */
-			get_random_bytes(key->key, key->keylen);
-		} else {
-			arg.key_cipher = ar->wmi_key_cipher[WMI_CIPHER_NONE];
-			arg.key_data = NULL;
-		}
+		/* Not all hardware handles key deletion (WMI_CIPHER_NONE)
+		 * correctly — WCN3990 crashes wlan_process on pairwise
+		 * WMI_CIPHER_NONE too. Replace the key with a junk value to
+		 * invalidate it cleanly.
+		 */
+		get_random_bytes(key->key, key->keylen);
 	}
 
 	return ath10k_wmi_vdev_install_key(arvif->ar, &arg);
@@ -1814,12 +1811,14 @@ static void ath10k_control_beaconing(struct ath10k_vif *arvif,
 	lockdep_assert_held(&arvif->ar->conf_mutex);
 
 	if (!info->enable_beacon) {
-		ret = ath10k_wmi_vdev_down(ar, arvif->vdev_id);
-		if (ret)
-			ath10k_warn(ar, "failed to down vdev_id %i: %d\n",
-				    arvif->vdev_id, ret);
+		if (arvif->is_up) {
+			ret = ath10k_wmi_vdev_down(ar, arvif->vdev_id);
+			if (ret)
+				ath10k_warn(ar, "failed to down vdev_id %i: %d\n",
+					    arvif->vdev_id, ret);
 
-		arvif->is_up = false;
+			arvif->is_up = false;
+		}
 
 		spin_lock_bh(&arvif->ar->data_lock);
 		ath10k_mac_vif_beacon_free(arvif);
@@ -3190,7 +3189,6 @@ static void ath10k_bss_disassoc(struct ieee80211_hw *hw,
 {
 	struct ath10k *ar = hw->priv;
 	struct ath10k_vif *arvif = (void *)vif->drv_priv;
-	struct ieee80211_sta_vht_cap vht_cap = {};
 	int ret;
 
 	lockdep_assert_held(&ar->conf_mutex);
@@ -3198,19 +3196,14 @@ static void ath10k_bss_disassoc(struct ieee80211_hw *hw,
 	ath10k_dbg(ar, ATH10K_DBG_MAC, "mac vdev %i disassoc bssid %pM\n",
 		   arvif->vdev_id, arvif->bssid);
 
-	ret = ath10k_wmi_vdev_down(ar, arvif->vdev_id);
-	if (ret)
-		ath10k_warn(ar, "failed to down vdev %i: %d\n",
-			    arvif->vdev_id, ret);
+	if (arvif->is_up) {
+		ret = ath10k_wmi_vdev_down(ar, arvif->vdev_id);
+		if (ret)
+			ath10k_warn(ar, "failed to down vdev %i: %d\n",
+				    arvif->vdev_id, ret);
+	}
 
 	arvif->def_wep_key_idx = -1;
-
-	ret = ath10k_mac_vif_recalc_txbf(ar, vif, vht_cap);
-	if (ret) {
-		ath10k_warn(ar, "failed to recalc txbf for vdev %i: %d\n",
-			    arvif->vdev_id, ret);
-		return;
-	}
 
 	arvif->is_up = false;
 
@@ -7636,6 +7629,15 @@ static int ath10k_sta_state(struct ieee80211_hw *hw,
 					    WMI_TDLS_PEER_STATE_TEARDOWN, ret);
 		}
 
+		if (vif->type == NL80211_IFTYPE_STATION && !sta->tdls &&
+		    arvif->is_started) {
+			ret = ath10k_vdev_stop(arvif);
+			if (ret)
+				ath10k_warn(ar, "failed to stop sta vdev %i before peer delete: %d\n",
+					    arvif->vdev_id, ret);
+			arvif->is_started = false;
+		}
+
 		ret = ath10k_peer_delete(ar, arvif->vdev_id, sta->addr);
 		if (ret)
 			ath10k_warn(ar, "failed to delete peer %pM for vdev %d: %i\n",
@@ -9058,7 +9060,8 @@ ath10k_mac_op_unassign_vif_chanctx(struct ieee80211_hw *hw,
 		   "mac chanctx unassign ptr %pK vdev_id %i\n",
 		   ctx, arvif->vdev_id);
 
-	WARN_ON(!arvif->is_started);
+	if (vif->type != NL80211_IFTYPE_STATION)
+		WARN_ON(!arvif->is_started);
 
 	if (vif->type == NL80211_IFTYPE_MONITOR) {
 		WARN_ON(!arvif->is_up);
@@ -9071,12 +9074,14 @@ ath10k_mac_op_unassign_vif_chanctx(struct ieee80211_hw *hw,
 		arvif->is_up = false;
 	}
 
-	ret = ath10k_vdev_stop(arvif);
-	if (ret)
-		ath10k_warn(ar, "failed to stop vdev %i: %d\n",
-			    arvif->vdev_id, ret);
+	if (arvif->is_started) {
+		ret = ath10k_vdev_stop(arvif);
+		if (ret)
+			ath10k_warn(ar, "failed to stop vdev %i: %d\n",
+				    arvif->vdev_id, ret);
 
-	arvif->is_started = false;
+		arvif->is_started = false;
+	}
 
 	mutex_unlock(&ar->conf_mutex);
 }
