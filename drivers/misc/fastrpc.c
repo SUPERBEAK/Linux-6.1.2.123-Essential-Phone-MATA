@@ -412,6 +412,9 @@ static int __fastrpc_buf_alloc(struct fastrpc_user *fl, struct device *dev,
 {
 	struct fastrpc_buf *buf;
 
+	if (fl && fl->cctx && fl->cctx->rpdev && fl->cctx->rpdev->dev.dma_mem)
+		dev = &fl->cctx->rpdev->dev;
+
 	buf = kzalloc(sizeof(*buf), GFP_KERNEL);
 	if (!buf)
 		return -ENOMEM;
@@ -714,7 +717,8 @@ fastrpc_map_dma_buf(struct dma_buf_attachment *attachment,
 
 	table = &a->sgt;
 
-	ret = dma_map_sgtable(attachment->dev, table, dir, 0);
+	ret = dma_map_sgtable(attachment->dev, table, dir,
+			      DMA_ATTR_SKIP_CPU_SYNC);
 	if (ret)
 		table = ERR_PTR(ret);
 	return table;
@@ -724,7 +728,7 @@ static void fastrpc_unmap_dma_buf(struct dma_buf_attachment *attach,
 				  struct sg_table *table,
 				  enum dma_data_direction dir)
 {
-	dma_unmap_sgtable(attach->dev, table, dir, 0);
+	dma_unmap_sgtable(attach->dev, table, dir, DMA_ATTR_SKIP_CPU_SYNC);
 }
 
 static void fastrpc_release(struct dma_buf *dmabuf)
@@ -2333,8 +2337,14 @@ static int fastrpc_init_reserved_mem(struct fastrpc_channel_ctx *cctx,
 		return 0;
 
 	src_perms = BIT(QCOM_SCM_VMID_HLOS);
-	return qcom_scm_assign_mem(rmem->base, rmem->size, &src_perms,
-				  cctx->vmperms, cctx->vmcount);
+	{
+		int aerr = qcom_scm_assign_mem(rmem->base, rmem->size, &src_perms,
+					       cctx->vmperms, cctx->vmcount);
+		if (aerr)
+			dev_warn(rdev, "assign_mem(%pa, %pa) err %d\n",
+				 &rmem->base, &rmem->size, aerr);
+	}
+	return 0;
 }
 
 static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
@@ -2364,9 +2374,6 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
 		return -EINVAL;
 	}
 
-	if (of_reserved_mem_device_init_by_idx(rdev, rdev->of_node, 0))
-		dev_info(rdev, "no reserved DMA memory for FASTRPC\n");
-
 	vmcount = of_property_read_variable_u32_array(rdev->of_node,
 				"qcom,vmids", &vmids[0], 0, FASTRPC_MAX_VMIDS);
 	if (vmcount < 0)
@@ -2378,10 +2385,16 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
 	if (!data)
 		return -ENOMEM;
 
+	rdev->dma_mask = &data->dma_mask;
+	dma_set_mask_and_coherent(rdev, DMA_BIT_MASK(32));
+
+	if (of_reserved_mem_device_init_by_idx(rdev, rdev->of_node, 0))
+		dev_info(rdev, "no reserved DMA memory for FASTRPC\n");
+
 	if (vmcount) {
 		data->vmcount = vmcount;
 		for (i = 0; i < data->vmcount; i++) {
-			data->vmperms[i].vmid = vmids[i];
+			data->vmperms[i].vmid = (vmids[i] == QCOM_SCM_VMID_SSC_Q6) ? 38 : vmids[i];
 			data->vmperms[i].perm = QCOM_SCM_PERM_RWX;
 		}
 	}

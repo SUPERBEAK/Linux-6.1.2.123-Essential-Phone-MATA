@@ -5,6 +5,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/firmware/qcom,scm.h>
 #include "msm8998.dtsi"
 #include "pm8998.dtsi"
 #include "pmi8998.dtsi"
@@ -73,6 +74,14 @@
 		zap_shader_region: memory@f6400000 {
 			compatible = "shared-dma-pool";
 			reg = <0x0 0xf6400000 0x0 0x2000>;
+			no-map;
+		};
+
+		fastrpc_mem: fastrpc {
+			compatible = "shared-dma-pool";
+			alloc-ranges = <0x0 0x80000000 0x0 0x7fffffff>;
+			alignment = <0x0 0x400000>;
+			size = <0x0 0x1000000>;
 			no-map;
 		};
 	};
@@ -380,24 +389,28 @@
 		compatible = "qcom,pshold";
 		reg = <0x010ac000 0x4>;
 	};
+};
 
-	blsp1_spi5: spi@c179000 {
-		compatible = "qcom,spi-qup-v2.2.1";
-		reg = <0x0c179000 0x600>;
-		interrupts = <GIC_SPI 99 IRQ_TYPE_LEVEL_HIGH>;
-		clocks = <&gcc GCC_BLSP1_QUP5_SPI_APPS_CLK>,
-			 <&gcc GCC_BLSP1_AHB_CLK>;
-		clock-names = "core", "iface";
-		pinctrl-names = "default";
-		pinctrl-0 = <&blsp1_spi5_default &ts_active>;
-		#address-cells = <1>;
-		#size-cells = <0>;
-		status = "disabled";
+&remoteproc_slpi {
+	status = "okay";
+	firmware-name = "qcom/msm8998/essential/mata/slpi_v2.mdt";
 
-		spidev@0 {
-			compatible = "rohm,dh2228fv";
-			reg = <0>;
-			spi-max-frequency = <19200000>;
+	glink-edge {
+		fastrpc {
+			compatible = "qcom,fastrpc";
+			qcom,glink-channels = "fastrpcglink-apps-dsp";
+			label = "sdsp";
+			qcom,non-secure-domain;
+			qcom,vmids = <QCOM_SCM_VMID_HLOS QCOM_SCM_VMID_SSC_Q6>;
+			memory-region = <&fastrpc_mem>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			compute-cb@0 {
+				compatible = "qcom,fastrpc-compute-cb";
+				reg = <0>;
+				qcom,nsessions = <4>;
+			};
 		};
 	};
 };
