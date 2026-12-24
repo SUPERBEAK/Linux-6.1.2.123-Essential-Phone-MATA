@@ -261,7 +261,17 @@ static int truly_dcs_write_buf(struct drm_panel *panel,
 
 static int truly_35597_power_on(struct truly_nt35597 *ctx)
 {
+	static bool cold_cycled;
 	int ret, i;
+
+	if (!cold_cycled) {
+		cold_cycled = true;
+		gpiod_set_value(ctx->reset_gpio, 1);
+		if (!regulator_bulk_enable(ARRAY_SIZE(ctx->supplies), ctx->supplies)) {
+			regulator_bulk_disable(ARRAY_SIZE(ctx->supplies), ctx->supplies);
+			msleep(100);
+		}
+	}
 
 	for (i = 0; i < ARRAY_SIZE(ctx->supplies); i++) {
 		ret = regulator_set_load(ctx->supplies[i].consumer,

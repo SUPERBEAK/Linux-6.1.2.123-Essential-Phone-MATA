@@ -7,6 +7,7 @@
 
 #include <dt-bindings/firmware/qcom,scm.h>
 #include "msm8998.dtsi"
+#include "pm8005.dtsi"
 #include "pm8998.dtsi"
 #include "pmi8998.dtsi"
 
@@ -289,8 +290,19 @@
 	};
 };
 
+&pm8005_regulators {
+	vdd_s1-supply = <&vph_pwr>;
+
+	pm8005_s1: s1 { /* VDD_GFX supply */
+		regulator-min-microvolt = <524000>;
+		regulator-max-microvolt = <1100000>;
+		regulator-enable-ramp-delay = <500>;
+		regulator-always-on;
+	};
+};
+
 &adreno_gpu {
-	status = "disabled";
+	status = "okay";
 
 	zap-shader {
 		memory-region = <&zap_shader_region>;
@@ -299,11 +311,11 @@
 };
 
 &adreno_smmu {
-	status = "disabled";
+	status = "okay";
 };
 
 &gpucc {
-	status = "disabled";
+	status = "okay";
 };
 
 &wifi {
