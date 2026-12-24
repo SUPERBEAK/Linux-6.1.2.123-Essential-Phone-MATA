@@ -181,6 +181,12 @@ static void dpu_hw_setup_vsync_sel(struct dpu_hw_mdp *mdp,
 		reg |= (cfg->vsync_source & 0xf) << pp_offset[pp_idx];
 	}
 	DPU_REG_WRITE(c, MDP_VSYNC_SEL, reg);
+	{
+		u32 intf_sel = DPU_REG_READ(c, DISP_INTF_SEL);
+
+		if (!(intf_sel & 0xff00))
+			DPU_REG_WRITE(c, DISP_INTF_SEL, intf_sel | (INTF_DSI << 8));
+	}
 
 	dpu_hw_setup_wd_timer(mdp, cfg);
 }

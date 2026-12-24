@@ -17,6 +17,8 @@
 #include <drm/drm_mipi_dsi.h>
 #include <drm/drm_modes.h>
 #include <drm/drm_panel.h>
+#include <drm/display/drm_dsc.h>
+#include <drm/display/drm_dsc_helper.h>
 
 static const char * const regulator_names[] = {
 	"vdda",
@@ -226,6 +228,8 @@ static int truly_dcs_write(struct drm_panel *panel, u32 command)
 	int i, ret;
 
 	for (i = 0; i < ARRAY_SIZE(ctx->dsi); i++) {
+		if (!ctx->dsi[i])
+			continue;
 		ret = mipi_dsi_dcs_write(ctx->dsi[i], command, NULL, 0);
 		if (ret < 0) {
 			dev_err(ctx->dev, "cmd 0x%x failed for dsi = %d\n", command, i);
@@ -243,6 +247,8 @@ static int truly_dcs_write_buf(struct drm_panel *panel,
 	int i;
 
 	for (i = 0; i < ARRAY_SIZE(ctx->dsi); i++) {
+		if (!ctx->dsi[i])
+			continue;
 		ret = mipi_dsi_dcs_write_buffer(ctx->dsi[i], buf, size);
 		if (ret < 0) {
 			dev_err(ctx->dev, "failed to tx cmd [%d], err: %d\n", i, ret);
@@ -326,7 +332,8 @@ static int truly_nt35597_unprepare(struct drm_panel *panel)
 	int ret = 0;
 
 	ctx->dsi[0]->mode_flags = 0;
-	ctx->dsi[1]->mode_flags = 0;
+	if (ctx->dsi[1])
+		ctx->dsi[1]->mode_flags = 0;
 
 	ret = truly_dcs_write(panel, MIPI_DCS_SET_DISPLAY_OFF);
 	if (ret < 0) {
@@ -362,7 +369,8 @@ static int truly_nt35597_prepare(struct drm_panel *panel)
 		return ret;
 
 	ctx->dsi[0]->mode_flags |= MIPI_DSI_MODE_LPM;
-	ctx->dsi[1]->mode_flags |= MIPI_DSI_MODE_LPM;
+	if (ctx->dsi[1])
+		ctx->dsi[1]->mode_flags |= MIPI_DSI_MODE_LPM;
 
 	config = ctx->config;
 	panel_on_cmds = config->panel_on_cmds;
@@ -376,16 +384,16 @@ static int truly_nt35597_prepare(struct drm_panel *panel)
 			dev_err(ctx->dev, "cmd set tx failed i = %d ret = %d\n", i, ret);
 			goto power_off;
 		}
+		if (panel_on_cmds[i].size == 1 &&
+		    panel_on_cmds[i].commands[0] == MIPI_DCS_EXIT_SLEEP_MODE)
+			msleep(120);
+		else if (panel_on_cmds[i].size == 1 &&
+			 panel_on_cmds[i].commands[0] == MIPI_DCS_SET_DISPLAY_ON)
+			msleep(50);
 	}
 
-	ret = truly_dcs_write(panel, MIPI_DCS_EXIT_SLEEP_MODE);
-	if (ret < 0) {
-		dev_err(ctx->dev, "exit_sleep_mode cmd failed ret = %d\n", ret);
-		goto power_off;
-	}
-
-	/* Per DSI spec wait 120ms after sending exit sleep DCS command */
-	msleep(120);
+	mipi_dsi_dcs_set_column_address(ctx->dsi[0], 0, 1439);
+	mipi_dsi_dcs_set_page_address(ctx->dsi[0], 0, 2559);
 
 	ret = truly_dcs_write(panel, MIPI_DCS_SET_DISPLAY_ON);
 	if (ret < 0) {
@@ -393,8 +401,26 @@ static int truly_nt35597_prepare(struct drm_panel *panel)
 		goto power_off;
 	}
 
-	/* Per DSI spec wait 120ms after sending set_display_on DCS command */
-	msleep(120);
+	/* Per DSI spec wait 50ms after sending set_display_on DCS command */
+	msleep(50);
+
+	if (ctx->dsi[0]->dsc) {
+		struct drm_dsc_picture_parameter_set pps;
+		struct drm_dsc_config *dsc = ctx->dsi[0]->dsc;
+
+		drm_dsc_compute_rc_parameters(dsc);
+		drm_dsc_pps_payload_pack(&pps, dsc);
+		ret = mipi_dsi_compression_mode(ctx->dsi[0], true);
+		if (ret < 0)
+			dev_err(ctx->dev, "failed to enable compression: %d\n", ret);
+		ret = mipi_dsi_picture_parameter_set(ctx->dsi[0], &pps);
+		if (ret < 0)
+			dev_err(ctx->dev, "failed to transmit PPS: %d\n", ret);
+		msleep(28);
+		/* qcom,mdss-dsi-post-panel-on-command: SET_DISPLAY_ON */
+		truly_dcs_write(panel, MIPI_DCS_SET_DISPLAY_ON);
+		msleep(48);
+	}
 
 	return 0;
 
@@ -467,7 +493,7 @@ static int truly_nt35597_panel_add(struct truly_nt35597 *ctx)
 		return PTR_ERR(ctx->reset_gpio);
 	}
 
-	ctx->mode_gpio = devm_gpiod_get(dev, "mode", GPIOD_OUT_LOW);
+	ctx->mode_gpio = devm_gpiod_get_optional(dev, "mode", GPIOD_OUT_LOW);
 	if (IS_ERR(ctx->mode_gpio)) {
 		dev_err(dev, "cannot get mode gpio %ld\n", PTR_ERR(ctx->mode_gpio));
 		return PTR_ERR(ctx->mode_gpio);
@@ -478,6 +504,7 @@ static int truly_nt35597_panel_add(struct truly_nt35597 *ctx)
 
 	drm_panel_init(&ctx->panel, dev, &truly_nt35597_drm_funcs,
 		       DRM_MODE_CONNECTOR_DSI);
+	ctx->panel.prepare_prev_first = true;
 	drm_panel_add(&ctx->panel);
 
 	return 0;
@@ -485,31 +512,65 @@ static int truly_nt35597_panel_add(struct truly_nt35597 *ctx)
 
 static const struct drm_display_mode qcom_sdm845_mtp_2k_mode = {
 	.name = "1440x2560",
-	.clock = 268316,
+	.clock = 274333,
 	.hdisplay = 1440,
-	.hsync_start = 1440 + 200,
-	.hsync_end = 1440 + 200 + 32,
-	.htotal = 1440 + 200 + 32 + 64,
+	.hsync_start = 1440 + 104,
+	.hsync_end = 1440 + 104 + 12,
+	.htotal = 1440 + 104 + 12 + 36,
 	.vdisplay = 2560,
-	.vsync_start = 2560 + 8,
-	.vsync_end = 2560 + 8 + 1,
-	.vtotal = 2560 + 8 + 1 + 7,
+	.vsync_start = 2560 + 156,
+	.vsync_end = 2560 + 156 + 1,
+	.vtotal = 2560 + 156 + 1 + 155,
 	.flags = 0,
+};
+
+static const struct cmd_set mata_panel_on_cmds[] = {
+	{ { 0xff, 0x10 }, 2 },
+	{ { 0xfb, 0x01 }, 2 },
+	{ { 0xe5, 0x01 }, 2 },
+	{ { 0xba, 0x03 }, 2 },
+	{ { 0x35, 0x00 }, 2 },
+	{ { 0xbb, 0x10 }, 2 },
+	{ { 0xb0, 0x03 }, 2 },
+	{ { 0xc0, 0x03 }, 2 },
+	{ { 0xff, 0xe0 }, 2 },
+	{ { 0xfb, 0x01 }, 2 },
+	{ { 0x6b, 0x3d }, 2 },
+	{ { 0x6c, 0x3d }, 2 },
+	{ { 0x6d, 0x3d }, 2 },
+	{ { 0x6e, 0x3d }, 2 },
+	{ { 0x6f, 0x3d }, 2 },
+	{ { 0x35, 0x02 }, 2 },
+	{ { 0x36, 0x72 }, 2 },
+	{ { 0x37, 0x10 }, 2 },
+	{ { 0x08, 0xc0 }, 2 },
+	{ { 0xff, 0x10 }, 2 },
+	{ { 0x11 }, 1 },
+	{ { 0xff, 0x24 }, 2 },
+	{ { 0xfb, 0x01 }, 2 },
+	{ { 0xc4, 0x20 }, 2 },
+	{ { 0xc5, 0x36 }, 2 },
+	{ { 0xc6, 0x00 }, 2 },
+	{ { 0xc7, 0x02 }, 2 },
+	{ { 0xc9, 0xff }, 2 },
+	{ { 0xca, 0xa9 }, 2 },
+	{ { 0xff, 0x10 }, 2 },
 };
 
 static const struct nt35597_config nt35597_dir = {
 	.width_mm = 74,
 	.height_mm = 131,
-	.panel_name = "qcom_sdm845_mtp_2k_panel",
+	.panel_name = "essential_mata_nt35597_dsc_cmd",
 	.dm = &qcom_sdm845_mtp_2k_mode,
-	.panel_on_cmds = qcom_2k_panel_magic_cmds,
-	.num_on_cmds = ARRAY_SIZE(qcom_2k_panel_magic_cmds),
+	.panel_on_cmds = mata_panel_on_cmds,
+	.num_on_cmds = ARRAY_SIZE(mata_panel_on_cmds),
 };
 
 static int truly_nt35597_probe(struct mipi_dsi_device *dsi)
 {
 	struct device *dev = &dsi->dev;
 	struct truly_nt35597 *ctx;
+	struct drm_dsc_config *dsc;
 	struct mipi_dsi_device *dsi1_device;
 	struct device_node *dsi1;
 	struct mipi_dsi_host *dsi1_host;
@@ -543,21 +604,21 @@ static int truly_nt35597_probe(struct mipi_dsi_device *dsi)
 	}
 
 	dsi1 = of_graph_get_remote_node(dsi->dev.of_node, 1, -1);
-	if (!dsi1) {
-		dev_err(dev, "failed to get remote node for dsi1_device\n");
-		return -ENODEV;
-	}
+	if (dsi1) {
+		dsi1_host = of_find_mipi_dsi_host_by_node(dsi1);
+		of_node_put(dsi1);
+		if (!dsi1_host)
+			return dev_err_probe(dev, -EPROBE_DEFER, "failed to find dsi host\n");
 
-	dsi1_host = of_find_mipi_dsi_host_by_node(dsi1);
-	of_node_put(dsi1);
-	if (!dsi1_host)
-		return dev_err_probe(dev, -EPROBE_DEFER, "failed to find dsi host\n");
-
-	/* register the second DSI device */
-	dsi1_device = mipi_dsi_device_register_full(dsi1_host, &info);
-	if (IS_ERR(dsi1_device)) {
-		dev_err(dev, "failed to create dsi device\n");
-		return PTR_ERR(dsi1_device);
+		/* register the second DSI device */
+		dsi1_device = mipi_dsi_device_register_full(dsi1_host, &info);
+		if (IS_ERR(dsi1_device)) {
+			dev_err(dev, "failed to create dsi device\n");
+			return PTR_ERR(dsi1_device);
+		}
+	} else {
+		dev_info(dev, "single-DSI mode (no dsi1_device)\n");
+		dsi1_device = NULL;
 	}
 
 	mipi_dsi_set_drvdata(dsi, ctx);
@@ -574,10 +635,27 @@ static int truly_nt35597_probe(struct mipi_dsi_device *dsi)
 
 	for (i = 0; i < ARRAY_SIZE(ctx->dsi); i++) {
 		dsi_dev = ctx->dsi[i];
+		if (!dsi_dev)
+			continue;
 		dsi_dev->lanes = 4;
 		dsi_dev->format = MIPI_DSI_FMT_RGB888;
-		dsi_dev->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_LPM |
+		dsi_dev->mode_flags = MIPI_DSI_MODE_LPM |
 			MIPI_DSI_CLOCK_NON_CONTINUOUS;
+		if (i == 0) {
+			dsc = devm_kzalloc(dev, sizeof(*dsc), GFP_KERNEL);
+			if (!dsc)
+				return -ENOMEM;
+			dsc->dsc_version_major = 1;
+			dsc->dsc_version_minor = 1;
+			dsc->slice_height = 32;
+			dsc->slice_width = 720;
+			dsc->slice_count = 2;
+			dsc->bits_per_component = 8;
+			dsc->bits_per_pixel = 8 << 4;
+			dsc->block_pred_enable = true;
+			dsc->line_buf_depth = 9;
+			dsi_dev->dsc = dsc;
+		}
 		ret = mipi_dsi_attach(dsi_dev);
 		if (ret < 0) {
 			dev_err(dev, "dsi attach failed i = %d\n", i);
@@ -590,7 +668,8 @@ static int truly_nt35597_probe(struct mipi_dsi_device *dsi)
 err_dsi_attach:
 	drm_panel_remove(&ctx->panel);
 err_panel_add:
-	mipi_dsi_device_unregister(dsi1_device);
+	if (dsi1_device)
+		mipi_dsi_device_unregister(dsi1_device);
 	return ret;
 }
 

@@ -82,6 +82,12 @@ static int pm8916_pon_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, pon);
 
+	/* Configure PM8998 PS_HOLD to warm reset (0x01) so ramoops survives panic() */
+	regmap_update_bits(pon->regmap, pon->baseaddr + 0x5b, BIT(7), 0);
+	udelay(500);
+	regmap_update_bits(pon->regmap, pon->baseaddr + 0x5a, 0x0f, 0x01);
+	regmap_update_bits(pon->regmap, pon->baseaddr + 0x5b, BIT(7), BIT(7));
+
 	return devm_of_platform_populate(&pdev->dev);
 }
 

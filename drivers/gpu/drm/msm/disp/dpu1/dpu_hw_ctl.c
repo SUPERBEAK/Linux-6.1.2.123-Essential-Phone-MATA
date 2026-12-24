@@ -270,7 +270,7 @@ static void dpu_hw_ctl_update_pending_flush_intf(struct dpu_hw_ctl *ctx,
 		ctx->pending_flush_mask |= BIT(31);
 		break;
 	case INTF_1:
-		ctx->pending_flush_mask |= BIT(30);
+		/* skip BIT(30) INTF_1 flush in cmd mode on DPU 3.0 */
 		break;
 	case INTF_2:
 		ctx->pending_flush_mask |= BIT(29);
@@ -337,6 +337,11 @@ static void dpu_hw_ctl_update_pending_flush_dsc_v1(struct dpu_hw_ctl *ctx,
 {
 	ctx->pending_dsc_flush_mask |= BIT(dsc_num - DSC_0);
 	ctx->pending_flush_mask |= BIT(DSC_IDX);
+}
+
+static void dpu_hw_ctl_update_pending_flush_dsc(struct dpu_hw_ctl *ctx,
+						enum dpu_dsc dsc_num)
+{
 }
 
 static void dpu_hw_ctl_update_pending_flush_cdm_v1(struct dpu_hw_ctl *ctx, enum dpu_cdm cdm_num)
@@ -713,6 +718,8 @@ static void _setup_ctl_ops(struct dpu_hw_ctl_ops *ops,
 		ops->update_pending_flush_intf =
 			dpu_hw_ctl_update_pending_flush_intf;
 		ops->update_pending_flush_wb = dpu_hw_ctl_update_pending_flush_wb;
+		ops->update_pending_flush_dsc =
+			dpu_hw_ctl_update_pending_flush_dsc;
 		ops->update_pending_flush_cdm = dpu_hw_ctl_update_pending_flush_cdm;
 	}
 	ops->clear_pending_flush = dpu_hw_ctl_clear_pending_flush;
