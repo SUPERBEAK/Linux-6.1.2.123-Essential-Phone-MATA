@@ -110,11 +110,26 @@
 	pm8998-regulators {
 		compatible = "qcom,rpm-pm8998-regulators";
 
+		vdd_s3-supply = <&vph_pwr>;
 		vdd_s4-supply = <&vph_pwr>;
 		vdd_s5-supply = <&vph_pwr>;
+		vdd_s7-supply = <&vph_pwr>;
+		vdd_l1_l27-supply = <&vreg_s7a_1p025>;
+		vdd_l2_l8_l17-supply = <&vreg_s3a_1p35>;
+		vdd_l4_l5-supply = <&vreg_s7a_1p025>;
+		vdd_l6-supply = <&vreg_s5a_2p04>;
 		vdd_l7_l12_l14_l15-supply = <&vreg_s5a_2p04>;
+		vdd_l10_l23_l25-supply = <&vreg_bob>;
+		vdd_l16_l28-supply = <&vreg_bob>;
 		vdd_l20_l24-supply = <&vreg_bob>;
+		vdd_l26-supply = <&vreg_s3a_1p35>;
 		vdd_lvs1_lvs2-supply = <&vreg_s4a_1p8>;
+
+		vreg_s3a_1p35: s3 {
+			regulator-min-microvolt = <1352000>;
+			regulator-max-microvolt = <1352000>;
+			regulator-always-on;
+		};
 
 		vreg_s4a_1p8: s4 {
 			regulator-min-microvolt = <1800000>;
@@ -125,6 +140,12 @@
 		vreg_s5a_2p04: s5 {
 			regulator-min-microvolt = <1904000>;
 			regulator-max-microvolt = <2040000>;
+			regulator-always-on;
+		};
+
+		vreg_s7a_1p025: s7 {
+			regulator-min-microvolt = <900000>;
+			regulator-max-microvolt = <1028000>;
 			regulator-always-on;
 		};
 
@@ -455,4 +476,31 @@
 
 &cpufreq_hw {
 	status = "okay";
+};
+
+&LITTLE_CPU_SLEEP_0 {
+	status = "disabled";
+};
+
+&LITTLE_CPU_SLEEP_1 {
+	status = "disabled";
+};
+
+&BIG_CPU_SLEEP_0 {
+	status = "disabled";
+};
+
+&BIG_CPU_SLEEP_1 {
+	status = "disabled";
+};
+
+&remoteproc_adsp {
+	status = "okay";
+	firmware-name = "qcom/msm8998/essential/mata/adsp.mdt";
+};
+
+&ipa {
+	status = "okay";
+	memory-region = <&ipa_fw_mem>;
+	firmware-name = "qcom/msm8998/essential/mata/ipa_fws.mdt";
 };
