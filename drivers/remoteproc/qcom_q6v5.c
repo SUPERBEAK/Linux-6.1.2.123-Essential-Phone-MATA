@@ -122,11 +122,26 @@ static irqreturn_t q6v5_fatal_interrupt(int irq, void *data)
 		return IRQ_HANDLED;
 
 	msg = qcom_smem_get(QCOM_SMEM_HOST_ANY, q6v5->crash_reason, &len);
-	if (!IS_ERR(msg) && len > 0 && msg[0])
-		dev_err(q6v5->dev, "fatal error received: %s\n", msg);
-	else
-		dev_err(q6v5->dev, "fatal error without message\n");
+	if (IS_ERR(msg) || len == 0 || !msg[0]) {
+		static const unsigned int hosts[] = { 1, 2, 5, 0 };
+		int i;
 
+		for (i = 0; i < ARRAY_SIZE(hosts); i++) {
+			msg = qcom_smem_get(hosts[i], q6v5->crash_reason, &len);
+			if (!IS_ERR(msg) && len > 0 && msg[0]) {
+				dev_err(q6v5->dev, "fatal error received (host %u, len %zu): %.*s\n",
+					hosts[i], len, (int)min_t(size_t, len, 256), msg);
+				goto out_report;
+			}
+		}
+		dev_err(q6v5->dev, "fatal error without message (item %u, err=%ld, len=%zu)\n",
+			q6v5->crash_reason, IS_ERR(msg) ? PTR_ERR(msg) : 0, len);
+	} else {
+		dev_err(q6v5->dev, "fatal error received: %.*s\n",
+			(int)min_t(size_t, len, 256), msg);
+	}
+
+out_report:
 	q6v5->running = false;
 	rproc_report_crash(q6v5->rproc, RPROC_FATAL_ERROR);
 
