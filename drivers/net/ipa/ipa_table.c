@@ -436,19 +436,29 @@ static void ipa_table_init_add(struct gsi_trans *trans, bool filter, bool ipv6)
 	if (!filter)
 		return;
 
-	/* Zero the unused space in the filter table */
+	/* Initialize unused filter table slots to the valid zero-rule DMA
+	 * address (rather than 0x0) so if modem firmware sets additional
+	 * filter endpoint bits, IPA fetches a mapped no-op rule rather than
+	 * faulting at IOVA 0x0.
+	 */
 	zero_offset = mem->offset + size;
 	zero_size = mem->size - size;
-	ipa_cmd_dma_shared_mem_add(trans, zero_offset, zero_size,
-				   ipa->zero_addr, true);
+	if (zero_size)
+		ipa_cmd_dma_shared_mem_add(trans, zero_offset, zero_size,
+					   ipa_table_addr(ipa, false,
+						zero_size / sizeof(__le64)),
+					   true);
 	if (!hash_size)
 		return;
 
-	/* Zero the unused space in the hashed filter table */
+	/* Likewise initialize unused space in the hashed filter table */
 	zero_offset = hash_offset + hash_size;
 	zero_size = hash_mem->size - hash_size;
-	ipa_cmd_dma_shared_mem_add(trans, zero_offset, zero_size,
-				   ipa->zero_addr, true);
+	if (zero_size)
+		ipa_cmd_dma_shared_mem_add(trans, zero_offset, zero_size,
+					   ipa_table_addr(ipa, false,
+						zero_size / sizeof(__le64)),
+					   true);
 }
 
 int ipa_table_setup(struct ipa *ipa)

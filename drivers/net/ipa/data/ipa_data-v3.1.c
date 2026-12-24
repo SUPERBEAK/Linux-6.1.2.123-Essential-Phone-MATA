@@ -163,9 +163,6 @@ static const struct ipa_gsi_endpoint_data ipa_gsi_endpoint_data[] = {
 		.channel_id	= 4,
 		.endpoint_id	= 9,
 		.toward_ipa	= true,
-		.endpoint = {
-			.filter_support	= true,
-		},
 	},
 	[IPA_ENDPOINT_MODEM_AP_TX] = {
 		.ee_id		= GSI_EE_MODEM,
