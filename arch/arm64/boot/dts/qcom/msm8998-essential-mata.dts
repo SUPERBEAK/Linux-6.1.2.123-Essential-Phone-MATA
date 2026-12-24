@@ -53,8 +53,12 @@
 		};
 
 		essential_nv: memory@a0000000 {
+			compatible = "qcom,rmtfs-mem";
 			reg = <0x0 0xa0000000 0x0 0x00800000>;
 			no-map;
+
+			qcom,client-id = <2>;
+			qcom,vmid = <QCOM_SCM_VMID_MSS_MSA>;
 		};
 
 		ramoops@a0800000 {
