@@ -4,6 +4,13 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `device-essential-mata 12-r1` — SLPI Sensors & `mata-sensord` (`net.hadess.SensorProxy`) (2026-12-25)
+- **Added open-source C sensor daemon [`mata-sensord.c`](tools/mata/mata-sensord.c)** + `mata-sensord.service`:
+  - Extracts factory `/persist/sensors/sns.reg` **read-only** (`MS_RDONLY`) to `/var/lib/mata-sensord/sns.reg` on first boot (zero proprietary calibration blobs in git).
+  - Serves Qualcomm `SNS_REG2_SVC` (`271`, v2) over raw Linux `AF_QIPCRTR` with the exact 100-entry `{size, offset, group_id}` registry layout, bringing up SLPI `SNS_SMGR_SVC` (`256`) with all 9 hardware sensors (`LSM6DSM` Accel/Gyro, `AK09915D` Mag, `BMP285` Baro, `TMG490X` Prox/ALS/RGB, Hall Effect) and 25 SAM algorithms.
+  - Exposes `/net/hadess/SensorProxy` (`net.hadess.SensorProxy` + `/Compass`) via `sd-bus` (`libsystemd`), streaming Accelerometer (`10 Hz`, SAE→Android frame + hysteresis), Ambient Light (`2 Hz`, lux), and Proximity (`2 Hz`) on demand with automatic `NameOwnerChanged` claim cleanup.
+  - Verified live on hardware with `monitor-sensor` (`orientation: normal`, `tilt: face-up`, `9–10 lux`, `near: 0`).
+
 ## `6.12.123-r23` — `s2idle`-Only System Power Collapse (`E3` `0x42000343`) & MPM Timer Fix (2026-12-25)
 - **Added `s2idle`-only `SYSTEM_PD` (`E3` `0x42000343`, `notify-rpm`)** (Patch `0022`):
   - Added `qcom,s2idle-only` support (`GENPD_FLAG_RPM_ALWAYS_ON`) in `cpuidle-psci-domain.c` so `SYSTEM_PD` stays ON during runtime `cpuidle` (`C2D`/`C3`/`D4` safe) and powers off into `E3` (`0x42000343`) during `s2idle` suspend.

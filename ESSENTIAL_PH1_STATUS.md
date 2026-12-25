@@ -34,6 +34,7 @@
 | **Top-Bezel RGB Notification LED** | **Working** | `pmi8998_lpg` (`/sys/class/leds/rgb:status`, channels 3/4/5 = Blue/Green/Red) |
 | **Physical Buttons** | **Working** | Power (`pm8998_pon` `pwrkey`, wakeup-enabled) + Volume Up/Down (`gpio-keys`, wakeup-enabled) |
 | **Cameras (Rear 13MP RGB + 13MP Mono + Front 8MP Selfie)** | **Working** | `qcom,msm8998-camss` (3× CSIPHY v5.01 Gen2, 4× CSID 4.7, ISPIF v3.0, 2× VFE 4.8 + `mmss_smmu` SIDs `0xc00..0xc03`) + CCI I2C + dual rear Sony `imx258` (`0-001a` RGB + `1-0010` Mono, `30 fps` 13MP / `59 fps` binned) + custom mainline `imx268` front 8MP selfie driver (`1-001a`, `0x0268`, `30.68 fps` 8MP `3872×2192` / `90.83 fps` `1288×728`), all 3 live in `libcamera` + Adreno 540 `FD540` GPU-accelerated Software ISP (`udmabuf`) + PipeWire / Phosh Snapshot |
+| **SLPI Sensors (Accel, Light, Proximity + Gyro/Mag/Baro)** | **Working** | Open-source C daemon `mata-sensord` serves Qualcomm `SNS_REG2_SVC` (`271`, v2) over Linux `AF_QIPCRTR` using factory read-only `/persist/sensors/sns.reg` (cached at `/var/lib/mata-sensord/sns.reg`), brings up SLPI `SNS_SMGR` (`256`) with all 9 hardware sensors (`LSM6DSM` Accel/Gyro, `AK09915D` Mag, `BMP285` Baro, `TMG490X` Prox/ALS/RGB, Hall Effect) + 25 SAM algorithms, and exposes `net.hadess.SensorProxy` via `sd-bus` (`monitor-sensor`, Phosh auto-rotate, auto-brightness & proximity verified live) |
 | **Android App Layer (Waydroid)** | **Working** | `waydroid 1.6.3` initialized on Nura (`LineageOS 20.0` arm64 VANILLA + MAINLINE vendor, on-demand `waydroid-container.service`, `CONFIG_ANDROID_BINDER_IPC=y` + `CONFIG_PM_WAKELOCKS=y` + Adreno 540 Mesa GLES) |
 
 ---
@@ -46,7 +47,6 @@
 - **Not Yet Brought Up / Verified:**
   - Voice calls / VoLTE earpiece & microphone audio routing (ADSP VoiceMMode / SLIMbus / earpiece & mic paths)
   - USB-C PD 9V/12V negotiation & OTG host VBUS boost (`pmi8998_pdphy` @ `0x1700` + parallel charger/OTG boost `smb1381`; 5V USB-C up to `3.0 A` Rp / `2.5 A` FCC fast charging works via `pmi8998_charger`)
-  - SLPI sensors (accelerometer / gyroscope / ambient light / auto-rotate via SSC FastRPC / `iio-sensor-proxy`)
   - VCM autofocus (`ak7371`), camera LED flash (`pmi8998_flash`), NFC (`NXP PN80T` @ `blsp1_i2c6`), fingerprint sensor (`FPC1020`), ToF laser AF (`VL53L0X` @ `blsp1_i2c2`), 60 GHz Click accessory port
 
 ---

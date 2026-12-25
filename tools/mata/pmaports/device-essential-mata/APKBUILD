@@ -3,7 +3,7 @@ maintainer=""
 pkgname=device-essential-mata
 pkgdesc="Essential Phone PH-1"
 pkgver=12
-pkgrel=0
+pkgrel=1
 url="https://nura.eco"
 license="MIT"
 arch="aarch64"
@@ -14,7 +14,7 @@ depends="
 	postmarketos-base
 	soc-qcom-msm8998
 "
-makedepends="devicepkg-dev gcc"
+makedepends="devicepkg-dev gcc linux-headers systemd-dev"
 install="$pkgname.post-install"
 subpackages="
 	$pkgname-nonfree-firmware:nonfree_firmware
@@ -32,12 +32,16 @@ source="
 	Essential-PH1-HiFi.conf
 	mata-qmi-uim-fix.c
 	mata-uim.conf
+	mata-sensord.c
+	mata-sensord.service
 "
 
 build() {
 	devicepkg_build $startdir $pkgname
 	${CC:-gcc} -shared -fPIC -O2 -nostdlib \
 		"$srcdir"/mata-qmi-uim-fix.c -o "$srcdir"/libmata-qmi-uim-fix.so
+	${CC:-gcc} -O2 -Wall -Wextra \
+		"$srcdir"/mata-sensord.c -o "$srcdir"/mata-sensord -lsystemd -lm
 }
 
 package() {
@@ -57,6 +61,9 @@ package() {
 	ln -s ../../Qualcomm/sdm845/Essential-PH1.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm845/Essential-PH1.conf
 	install -Dm755 "$srcdir"/libmata-qmi-uim-fix.so "$pkgdir"/usr/lib/libmata-qmi-uim-fix.so
 	install -Dm644 "$srcdir"/mata-uim.conf "$pkgdir"/usr/lib/systemd/system/ModemManager.service.d/mata-uim.conf
+	install -Dm755 "$srcdir"/mata-sensord "$pkgdir"/usr/bin/mata-sensord
+	install -Dm644 "$srcdir"/mata-sensord.service "$pkgdir"/usr/lib/systemd/system/mata-sensord.service
+	ln -s ../mata-sensord.service "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/mata-sensord.service
 }
 
 nonfree_firmware() {
@@ -82,4 +89,6 @@ e3c086fc4bc1c59f19431c3cd44b416f85abfc62a1f02c3b69fcf874319451fbdd4bed367d8ae4fa
 dc108a62758e9ba3a02c0b1ee047ba29960a9e6db36173200e628906c2208dda518e53462eec2b34e49cc46a9fb931868edc1d43ba89b32973ae327c78d20a8d  Essential-PH1-HiFi.conf
 8972fb04f80dbf07c1cf62b1a55ff171fa83c8f1af0e238b1ba26e25a89f51ec89364188305cb2feb5e040e1de63d93ef5ca76a28a955078d5895320a4fc6722  mata-qmi-uim-fix.c
 4400b9cdb0a8d1998dc7e4606f7da3dbe892b40df47c20c233604768ce73230423ce2b34c7f30f9d84ca8b4a89f87433428345f16b3de1290a5f9e5ff453eb38  mata-uim.conf
+10cb2393c7a4d339bf3a5c33c7c9c8eb5f8a8d90f8ec6ec2b8cb3af6e35a4169b5f4445e4aff54023f5fb34ffc86def14717c91869d587dd800df881e24e822b  mata-sensord.c
+ae0e7c09bb389f13e299b2d679fd0df9e8ff124ef74463d39023045affb2fd37204a82f9a1afd405aff95ab8a3ac7844d364f6820c3e448d532f45ae5b020cdb  mata-sensord.service
 "
