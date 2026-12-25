@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=22
+pkgrel=23
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -50,6 +50,7 @@ source="
 	0019-mata-enable-PMI8998-charger-qcom_smbx-with-2.5A-FCC-.patch
 	0020-media-qcom-camss-add-MSM8998-CAMSS-CCI-and-Essential.patch
 	0021-media-i2c-add-Sony-IMX268-8MP-front-camera-driver-an.patch
+	0022-cpuidle-psci-add-s2idle-only-E3-0x42000343-system-do.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -110,4 +111,5 @@ c5ba4195f888b01bfd50437f504e756ffdffdeeaec45321dad08662364ccf85aa094e74b7ef4f83b
 634d342cd0811e5e2e855e9381a54bbc83e024bde3ffff002f375e00f2f8575575febc704b17f629bcd54115dc62c7ed66b4028c897ebe5665596b00ee609569  0019-mata-enable-PMI8998-charger-qcom_smbx-with-2.5A-FCC-.patch
 9fa5b0adc54c2f2cb6894b08756d0cd082080141f3879e4b89176a4dfca766bbc18a8979c426c817ac3dd7774095e2a99354bcd0dc64a2bdd652dded979e89b1  0020-media-qcom-camss-add-MSM8998-CAMSS-CCI-and-Essential.patch
 41ebb7b9a6231ea2b391c5fda803edce27ca6a6b27b8f50b7fb79b0dd5563506ec3f8d6c40e55e8e8edbf007bc00f26100f06afd2f090f3c0bbb47ba7942408d  0021-media-i2c-add-Sony-IMX268-8MP-front-camera-driver-an.patch
+f695d8775c73b31a6cb3cf4f46d5c7dcf1e09e4de5bbe3692d50944c5baed89377aaf2d74a11a7ab1935f0de99cc586ff6909225bf8122cb4079e331b879b5d0  0022-cpuidle-psci-add-s2idle-only-E3-0x42000343-system-do.patch
 "

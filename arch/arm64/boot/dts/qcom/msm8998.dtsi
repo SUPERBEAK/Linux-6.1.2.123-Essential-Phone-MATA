@@ -373,6 +373,15 @@
 				exit-latency-us = <2027>;
 				min-residency-us = <2751>;
 			};
+
+			SYSTEM_SLEEP: system-sleep {
+				compatible = "domain-idle-state";
+				/* System-wide Power Collapse + RPM XO Shutdown (E3) */
+				arm,psci-suspend-param = <0x42000343>;
+				entry-latency-us = <1500>;
+				exit-latency-us = <5000>;
+				min-residency-us = <10000>;
+			};
 		};
 	};
 
@@ -828,14 +837,21 @@
 
 		CLUSTER_0_PD: power-domain-cpu-cluster0 {
 			#power-domain-cells = <0>;
-			power-domains = <&mpm>;
+			power-domains = <&SYSTEM_PD>;
 			domain-idle-states = <&CLUSTER_0_SLEEP>;
 		};
 
 		CLUSTER_1_PD: power-domain-cpu-cluster1 {
 			#power-domain-cells = <0>;
-			power-domains = <&mpm>;
+			power-domains = <&SYSTEM_PD>;
 			domain-idle-states = <&CLUSTER_1_SLEEP>;
+		};
+
+		SYSTEM_PD: power-domain-system {
+			#power-domain-cells = <0>;
+			power-domains = <&mpm>;
+			domain-idle-states = <&SYSTEM_SLEEP>;
+			qcom,s2idle-only;
 		};
 	};
 

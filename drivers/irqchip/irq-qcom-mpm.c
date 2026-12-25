@@ -298,6 +298,10 @@ static int mpm_pd_power_off(struct generic_pm_domain *genpd)
 						  genpd);
 	int i, ret;
 
+	/* Disable MPM timer expiry so RPM wakes only on armed MPM wake IRQs */
+	writel_relaxed(0xffffffff, priv->base + 0x00);
+	writel_relaxed(0xffffffff, priv->base + 0x04);
+
 	for (i = 0; i < priv->reg_stride; i++)
 		qcom_mpm_write(priv, MPM_REG_STATUS, i, 0);
 

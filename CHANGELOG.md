@@ -4,6 +4,12 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `6.12.123-r23` — `s2idle`-Only System Power Collapse (`E3` `0x42000343`) & MPM Timer Fix (2026-12-25)
+- **Added `s2idle`-only `SYSTEM_PD` (`E3` `0x42000343`, `notify-rpm`)** (Patch `0022`):
+  - Added `qcom,s2idle-only` support (`GENPD_FLAG_RPM_ALWAYS_ON`) in `cpuidle-psci-domain.c` so `SYSTEM_PD` stays ON during runtime `cpuidle` (`C2D`/`C3`/`D4` safe) and powers off into `E3` (`0x42000343`) during `s2idle` suspend.
+  - Wrote `0xffffffff` to vMPM `TIMER0`/`TIMER1` (`0x00`/`0x04`) in `irq-qcom-mpm.c` `mpm_pd_power_off()` so RPM wakes cleanly on armed MPM wake IRQs (PM8998 RTC, power/volume keys, USB).
+  - Hardware-verified 10-second `rtcwake -m freeze` (`power-domain-system` `Usage = 1, Rejected = 0, fail = 0`).
+
 ## `6.12.123-r22` — Front 8MP Selfie Camera (`Sony IMX268`) (2026-12-25)
 - **Added custom mainline V4L2 CCI driver [`drivers/media/i2c/imx268.c`](drivers/media/i2c/imx268.c)** (Patch `0021`):
   - Full 8MP 4K 16:9 (`3872×2192 @ 30.68 fps`, `349.5 MHz` MIPI link freq) and fast binned 16:9 (`1288×728 @ 90.83 fps`, `300 MHz` MIPI link freq) modes.
