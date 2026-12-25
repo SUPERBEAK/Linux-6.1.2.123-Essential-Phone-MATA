@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=18
+pkgrel=19
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -46,6 +46,7 @@ source="
 	0015-mata-port-qcom-pmi8998-haptics-driver-and-enable-LRA.patch
 	0016-mata-fix-MSM8998-CPU-DVFS-SAW4-AVS-OSM-200MHz-clk-SE.patch
 	0017-mata-add-MSM8998-MPM-wakeup-PSCI-OSI-CPU-cluster-dom.patch
+	0018-mata-fix-multi-PD-CPRh-lookup-for-2.36GHz-DVFS-enabl.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -102,4 +103,5 @@ c5ba4195f888b01bfd50437f504e756ffdffdeeaec45321dad08662364ccf85aa094e74b7ef4f83b
 2947bfd89b8c8055b3257b44bcf7f4537ec69d4db0ccfa890f98fcae9b21c939d5414647780cea0fc9e455ceefe27041b044a0e570ca64495a27021894a20126  0015-mata-port-qcom-pmi8998-haptics-driver-and-enable-LRA.patch
 1562b244c9fb2124d460b77d8c2c34aa410742e429156c5b2e35583d0ef45293f01d9f50d7f51af88405c9ac692dfdf4d7f054c82c88f1d06bf299a6fc6565b4  0016-mata-fix-MSM8998-CPU-DVFS-SAW4-AVS-OSM-200MHz-clk-SE.patch
 3d9dd82e7129a07e67c82f325331a2cada022ee77f20cdcc6275ec5d58c60216e859c9cc3d48f361fb99055419fc98e9bff423b53d09a43f5d462f1f79230c32  0017-mata-add-MSM8998-MPM-wakeup-PSCI-OSI-CPU-cluster-dom.patch
+	0018-mata-fix-multi-PD-CPRh-lookup-for-2.36GHz-DVFS-enabl.patch
 "
