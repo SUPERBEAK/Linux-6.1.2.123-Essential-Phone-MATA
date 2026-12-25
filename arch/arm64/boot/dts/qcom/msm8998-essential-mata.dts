@@ -495,27 +495,6 @@
 	status = "okay";
 };
 
-/*
- * Register PSCI OSI cpuidle states with CPUIDLE_FLAG_OFF (disable=1 at boot)
- * so boot defaults safely to WFI while allowing runtime enablement of C2D/C3/D4
- * via /sys/devices/system/cpu/cpuX/cpuidle/stateN/disable.
- */
-&LITTLE_CPU_SLEEP_0 {
-	qcom,default-disabled;
-};
-
-&LITTLE_CPU_SLEEP_1 {
-	qcom,default-disabled;
-};
-
-&BIG_CPU_SLEEP_0 {
-	qcom,default-disabled;
-};
-
-&BIG_CPU_SLEEP_1 {
-	qcom,default-disabled;
-};
-
 &remoteproc_adsp {
 	status = "okay";
 	firmware-name = "qcom/msm8998/essential/mata/adsp.mdt";

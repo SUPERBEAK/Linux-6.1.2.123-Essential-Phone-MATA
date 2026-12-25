@@ -1746,7 +1746,6 @@ static struct cpufreq_driver cpufreq_qcom_hw_driver = {
 static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 {
 	const struct qcom_cpufreq_soc_data *soc_data;
-	struct device_node *pd_node;
 	struct platform_device *pd_dev;
 	struct device *cpu_dev;
 	struct clk *clk;
@@ -1761,6 +1760,9 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 		return -EINVAL;
 
 	if (!soc_data->uses_tz) {
+		struct of_phandle_args pd_args;
+		int pd_idx;
+
 		/*
 		 * When the OSM is not pre-programmed from TZ, we will
 		 * need to program the sequencer through SCM calls.
@@ -1772,10 +1774,19 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 		 * If there are no power-domains, OSM programming cannot be
 		 * performed, as in that case, we wouldn't know where to take
 		 * the params from...
+		 * Prefer the "cprh" domain by name when multiple domains
+		 * (e.g. "psci" and "cprh") are attached to the CPU node.
 		 */
-		pd_node = of_parse_phandle(cpu_dev->of_node, "power-domains", 0);
-		if (!pd_node) {
-			ret = PTR_ERR(pd_node);
+		pd_idx = of_property_match_string(cpu_dev->of_node,
+						  "power-domain-names", "cprh");
+		if (pd_idx < 0)
+			pd_idx = 0;
+
+		ret = of_parse_phandle_with_args(cpu_dev->of_node,
+						 "power-domains",
+						 "#power-domain-cells",
+						 pd_idx, &pd_args);
+		if (ret) {
 			dev_err(cpu_dev, "power domain not found: %d\n", ret);
 			return ret;
 		}
@@ -1784,7 +1795,8 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 		 * If the power domain device is not registered yet, then
 		 * defer probing this driver until that is available.
 		 */
-		pd_dev = of_find_device_by_node(pd_node);
+		pd_dev = of_find_device_by_node(pd_args.np);
+		of_node_put(pd_args.np);
 		if (!pd_dev || !pd_dev->dev.driver ||
 		    !device_is_bound(&pd_dev->dev))
 			return -EPROBE_DEFER;

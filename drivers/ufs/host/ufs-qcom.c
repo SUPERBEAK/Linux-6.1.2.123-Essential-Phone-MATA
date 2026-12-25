@@ -1852,8 +1852,15 @@ static int ufs_qcom_probe(struct platform_device *pdev)
 	if (err)
 		return dev_err_probe(dev, err, "ufshcd_pltfrm_init() failed\n");
 
-	if (of_device_is_compatible(dev->of_node, "qcom,msm8998-ufshc"))
+	if (of_device_is_compatible(dev->of_node, "qcom,msm8998-ufshc")) {
+		/*
+		 * Clock gating is disabled on MSM8998, so ufshcd_hold() on
+		 * system resume would otherwise leave a permanent 0 us
+		 * cpu_latency_qos request active and block PSCI C2D/C3/D4.
+		 */
+		ufshcd_pm_qos_exit(platform_get_drvdata(pdev));
 		pm_runtime_forbid(dev);
+	}
 
 	return 0;
 }
