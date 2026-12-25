@@ -7,7 +7,7 @@
 **Kernel Config:** [`arch/arm64/configs/mata_6.12.config`](arch/arm64/configs/mata_6.12.config)  
 **Device Tree:** [`arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts`](arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts)  
 **Userspace & Nura Packaging:** [`tools/mata/`](tools/mata/) (`mata-touchd.c`, `mata-qmi-uim-fix.c`, `pmaports/`)  
-**Bringup Plan & Hardware Map:** [`MASTER_PLAN.md`](MASTER_PLAN.md) · [`MATA_HARDWARE_MAP.md`](MATA_HARDWARE_MAP.md)
+**Bringup Plan & Hardware Map:** [`MASTER_PLAN.md`](MASTER_PLAN.md) · [`MATA_HARDWARE_MAP.md`](MATA_HARDWARE_MAP.md) · [`CHANGELOG.md`](CHANGELOG.md)
 
 ---
 

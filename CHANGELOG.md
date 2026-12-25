@@ -1,0 +1,60 @@
+# Changelog — Essential Phone PH-1 (`essential-mata`) Mainline Linux 6.12
+
+All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS packaging updates for the Essential Phone PH-1 (`msm8998` / Snapdragon 835) on Mainline Linux `6.12.123` LTS.
+
+---
+
+## `6.12.123-r22` — Front 8MP Selfie Camera (`Sony IMX268`) (2026-12-25)
+- **Added custom mainline V4L2 CCI driver [`drivers/media/i2c/imx268.c`](drivers/media/i2c/imx268.c)** (Patch `0021`):
+  - Full 8MP 4K 16:9 (`3872×2192 @ 30.68 fps`, `349.5 MHz` MIPI link freq) and fast binned 16:9 (`1288×728 @ 90.83 fps`, `300 MHz` MIPI link freq) modes.
+  - Wired `pm8998_l22` (`2.864 V` `VANA`), GPIO 9/65 fixed regulators (`VIO`/`VDIG`), `CAMSS_MCLK0_CLK` (`24 MHz`), `XCLR` reset (`GPIO 27`), and `camss` `csiphy2` `port@2` in `msm8998-essential-mata.dts`.
+  - All 3 physical cameras (`imx258` rear 13MP RGB, `imx258` rear 13MP Mono, `imx268` front 8MP) verified live in `libcamera` + Adreno 540 GPU Software ISP + PipeWire / Phosh Snapshot.
+
+## `6.12.123-r21` — MSM8998 CAMSS & Dual 13MP Rear Cameras (`Sony IMX258`) (2026-12-25)
+- **Added `qcom,msm8998-camss` support** (Patch `0020`):
+  - Wired 3× CSIPHY v5.01 Gen2, 4× CSID 4.7, ISPIF v3.0, 2× VFE 4.8, and `mmss_smmu` SIDs (`0xc00..0xc03`) in `qcom-camss` and `msm8998.dtsi`.
+  - Fixed `camss->ispif` allocation in `camss.c` to check `camss->res->ispif_res`.
+  - Fixed missing `.mnd_width = 8` on `mclk0..3_clk_src` and `24 MHz` MCLK divider entry in `mmcc-msm8998.c`.
+  - Added optional `reset-gpios` (`XCLR`) handling to `drivers/media/i2c/imx258.c`.
+  - Enabled `CONFIG_I2C_QCOM_CCI=y`, `CONFIG_VIDEO_IMX258=m`, and `CONFIG_UDMABUF=y` for Adreno 540 (`FD540`) GPU-accelerated `libcamera` Software ISP debayering.
+  - Verified live `59 fps` raw (`1048×780`), `30.17 fps` full 13MP (`4208×3120`), and `30.14 fps` `1920×1080` GPU-debayered sRGB capture.
+
+## `v6.12.123-r20` — PMI8998 Charger, Fast Charging & First Flashable Release Bundle (2026-12-25)
+- **Published GitHub Release [`v6.12.123-r20`](https://github.com/SUPERBEAK/Linux-6.1.2.123-Essential-Phone-MATA/releases/tag/v6.12.123-r20)** (`nura-phosh-essential-mata-6.12.123-r20.tar.xz` with `boot_a` + `system_a` flashable images and automated `flash_mata.sh`).
+- **Enabled `pmi8998_charger` (`qcom_smbx` + `pmi8998_rradc`)** (Patch `0019`):
+  - Wired Essential PH-1 `simple-battery` (`3040 mAh`, `3.4–4.4 V`, `2.5 A` FCC, `63 mA` termination).
+  - Added USB-C `TYPE_C_STATUS_1` Rp (`1.5 A` / `3.0 A`) current-limit detection and `IRQF_SHARED` `"usb-plugin"` wake IRQ alongside `pmi8998_fg`.
+  - Verified live `/sys/class/power_supply/pmi8998-charger/` (`usbin_v`, `usbin_i`, `USB_TYPE`) and UPower `line_power` + `time to full`.
+
+## `6.12.123-r19` — Simultaneous 2.36 GHz OSM DVFS + PSCI OSI `C2D`/`C3`/`D4` L2 Cluster Collapse (2026-12-25)
+- **Fixed multi-PD `"cprh"` lookup in `qcom-cpufreq-hw.c`** (Patch `0018`):
+  - Resolved `"cprh"` by name in `power-domain-names` so `17914800.cpufreq_hw` (`200 MHz` OSM DVFS) probes cleanly alongside PSCI OSI CPU/Cluster PM domains (`CPU_PD0..7` → `CLUSTER_0/1_PD`).
+  - Added `ufshcd_pm_qos_exit()` for `qcom,msm8998-ufshc` to eliminate permanent `0 µs` `cpu_latency_qos` clamp after UFS suspend/resume.
+  - Verified simultaneous `1.90`/`2.36 GHz` DVFS + ~97% Silver/Gold `D4` (`0x41000043`) L2 cluster collapse residency + clean `s2idle` (`rtcwake -m freeze`, `fail: 0`).
+
+## `6.12.123-r17` / `r18` — System Suspend (`s2idle`), MPM Wakeup & UFS PowerDown (2026-12-25)
+- **Added MSM8998 Always-On MPM wakeup interrupt controller (`apss_mpm@7781b8`)** (Patch `0017`):
+  - Wired MPM wakeup parent to `spmi_bus` (PM8998 `pwrkey`/`rtc`/`gpio-keys`), `usb3`, and `tlmm`.
+  - Switched PSCI CPU/Cluster PM domains to OS-Initiated (`OSI`) mode and defaulted `qcom,msm8998-ufshc` suspend to `UFS_PM_LVL_5` (clean cold-PHY re-link without `LINERESET` `pa_err`).
+  - Enabled `CONFIG_SUSPEND=y`, `CONFIG_PM_WAKELOCKS=y`, `CONFIG_FW_CACHE=y`, `CONFIG_QCOM_MPM=y`, and Waydroid (`1.6.3`) Android app compatibility.
+
+## `6.12.123-r16` — Real Hardware 2.36 GHz CPU DVFS & UFS Stability (2026-12-24)
+- **Fixed MSM8998 `SAW4` AVS + `CPR3` + `200 MHz` OSM DVFS** (Patch `0016`):
+  - Added L2 `SAW4` AVS nodes (`17812000`/`17912000`) + `spm.c` zero-seq guard, configured `200 MHz` `osm_clk_src`, fixed `SEQ_REG1` `apm_vc` & `per_core_dcvs` guard — achieving real `1.90 GHz` silver / `2.36 GHz` gold (`7.98×` CPU speedup, `8.47 GB/s` RAM `memcpy`).
+  - Disabled broken UFS auto-Hibern8 / runtime-PM autosuspend in `ufs-qcom.c`, eliminating 5.6s UFS `host_reset` freezes (`194.1 MB/s` writes).
+
+## `6.12.123-r11` – `r15` — Haptics, Wi-Fi Stability, MPSS Modem, SIM & 4G LTE Data/SMS (2026-12-24)
+- **Haptics (`pmi8998_haptics`)** (Patch `0015`): Ported `qcom-pmi8998-haptics` (`4255 µs` LRA, `/dev/input/event0`, `FF_RUMBLE` + `feedbackd`).
+- **Wi-Fi (`WCN3990` / `ath10k_snoc`)** (Patch `0014`): Fixed `wlan_process` crash on STA disconnect/radio toggle (junk-key `DISABLE_KEY`, `VDEV_STOP` before `PEER_DELETE`, post-`VDEV_DOWN` `txbf` guard).
+- **4G LTE Cellular Data & SMS (`IPA v3.1` / `GSI v1.x`)** (Patches `0012`–`0013`): Fixed IPA filter-table init + `IPA_CMD_HDR_INIT_SYSTEM` SMMU fault, GSI `WRR_WEIGHT = 1` RE arbiter starvation, and IPA `< v4.0` `pm_runtime_forbid` deadlock; added `libmata-qmi-uim-fix.so` (`card_state = 0x4e` → `PRESENT`) for cold-boot Verizon SIM detection and dual-stack IPv4/IPv6 LTE data + SMS.
+- **MPSS Modem & Wi-Fi XPU Fix** (Patch `0011`): Assigned 8 MB factory RF/NV carveout `essential_nv` (`0xa0000000`) to `QCOM_SCM_VMID_MSS_MSA`.
+
+## `6.12.123-r1` – `r10` — Initial Mainline 6.12 LTS Bringup & Nura Phosh (2026-12-22 – 2026-12-24)
+- **Top-Bezel RGB Notification LED (`pmi8998_lpg`)** (Patch `0010`) & private SMEM crash-reason fallback (Patch `0009`).
+- **Speaker Audio (`ADSP APR` + `TFA9891` + ALSA UCM2 + PipeWire)** (Patch `0008`).
+- **Bluetooth (`WCN3990` `hci0`) & ADSP/IPA base enablement** (Patch `0007`).
+- **Battery Fuel Gauge (`pmi8998_fg`) & Native `1312×2560` Display Offset (+64 px)** (Patch `0005`) + `CPR3`/OSM base port (Patch `0006`) + UFS `vdd-hba` devfreq fix (Patch `0004`).
+- **Adreno 540 GPU (`PM8005 S1` `VDD_GFX`, Mesa `FD540`)** (Patch `0003`).
+- **Touchscreen (`QTC800S` via SLPI FastRPC `VMID_SSC_Q6 = 38` + `mata-touchd` `/dev/uinput` daemon)** (Patch `0002`).
+- **`1440×2560 @ 60 Hz` DSC Display (`NT35597`), DPU 3.0 fixes, WLED Backlight, UFS & USB-C NCM** (Patch `0001`).
+- **Full `pmaports` packaging** (`linux-postmarketos-qcom-msm8998`, `device-essential-mata`, `soc-qcom-msm8998`, `firmware-essential-mata` with 99 blobs) running Nura Phosh (`systemd-edge`) on `slot_a`.
