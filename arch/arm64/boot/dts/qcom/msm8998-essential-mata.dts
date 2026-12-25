@@ -136,6 +136,7 @@
 		vdd_l7_l12_l14_l15-supply = <&vreg_s5a_2p04>;
 		vdd_l10_l23_l25-supply = <&vreg_bob>;
 		vdd_l16_l28-supply = <&vreg_bob>;
+		vdd_l18_l22-supply = <&vreg_bob>;
 		vdd_l20_l24-supply = <&vreg_bob>;
 		vdd_l26-supply = <&vreg_s3a_1p35>;
 		vdd_lvs1_lvs2-supply = <&vreg_s4a_1p8>;
@@ -212,6 +213,11 @@
 			regulator-min-microvolt = <2960000>;
 			regulator-max-microvolt = <2960000>;
 			regulator-allow-set-load;
+		};
+
+		vreg_l22a_2p864: l22 {
+			regulator-min-microvolt = <2864000>;
+			regulator-max-microvolt = <2864000>;
 		};
 
 		vreg_l24a_3p075: l24 {
@@ -669,6 +675,26 @@
 		gpio = <&tlmm 90 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
 	};
+
+	cam2_vio_reg: cam2-vio-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "cam2_vio";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&vreg_s4a_1p8>;
+		gpio = <&tlmm 9 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	cam2_vdig_reg: cam2-vdig-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "cam2_vdig";
+		regulator-min-microvolt = <1200000>;
+		regulator-max-microvolt = <1200000>;
+		vin-supply = <&vreg_s3a_1p35>;
+		gpio = <&tlmm 65 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
 };
 
 &camss {
@@ -692,6 +718,15 @@
 			csiphy1_ep: endpoint {
 				data-lanes = <0 1 2 3>;
 				remote-endpoint = <&rear_mono_ep>;
+			};
+		};
+
+		port@2 {
+			reg = <2>;
+
+			csiphy2_ep: endpoint {
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&front_cam_ep>;
 			};
 		};
 	};
@@ -756,6 +791,34 @@
 				data-lanes = <1 2 3 4>;
 				link-frequencies = /bits/ 64 <636000000 321000000>;
 				remote-endpoint = <&csiphy1_ep>;
+			};
+		};
+	};
+
+	front_cam: camera@1a {
+		compatible = "sony,imx268";
+		reg = <0x1a>;
+
+		clocks = <&mmcc CAMSS_MCLK0_CLK>;
+		assigned-clocks = <&mmcc CAMSS_MCLK0_CLK>;
+		assigned-clock-rates = <24000000>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_mclk0_default>;
+
+		reset-gpios = <&tlmm 27 GPIO_ACTIVE_LOW>;
+		vana-supply = <&vreg_l22a_2p864>;
+		vdig-supply = <&cam2_vdig_reg>;
+		vif-supply = <&cam2_vio_reg>;
+
+		orientation = <0>;
+		rotation = <270>;
+
+		port {
+			front_cam_ep: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <349500000 300000000>;
+				remote-endpoint = <&csiphy2_ep>;
 			};
 		};
 	};

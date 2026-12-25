@@ -74,7 +74,9 @@
 - [ ] Voice call / VoLTE earpiece & microphone audio routing
 - [x] **Charging (`pmi8998_charger` / `qcom_smbx` + `pmi8998_rradc` + `simple-battery`) LIVE!** Enabled `pmi8998_charger` built-in with Essential PH-1 `3040 mAh` / `4.4 V` FV / `2.5 A` FCC profile, APSD SDP/CDP/DCP + USB-C Rp `1.5 A`/`3.0 A` current detection, and shared `"usb-plugin"` wake IRQ (patch `0019`). Verified live `/sys/class/power_supply/pmi8998-charger/` (`usbin_v`, `usbin_i`, `USB_TYPE`) and UPower `line_power_pmi8998_charger` + `time to full`.
 - [ ] Optional 9V/12V USB-C PD (`pmi8998_pdphy` @ `0x1700`) & OTG VBUS boost (`smb1381`)
-- [ ] SLPI Sensors (auto-rotate), Cameras, Fingerprint, NFC (`i2c_6`), ToF/Laser AF (`VL53L0X` @ `i2c_2`)
+- [x] **All 3 Cameras (`qcom,msm8998-camss` + CCI + dual rear 13MP `imx258` RGB/Mono + front 8MP `imx268`) LIVE!** Added `CAMSS_8998`, fixed `mmcc-msm8998` `mclk0..3` `.mnd_width = 8`, added `reset-gpios` to `imx258`, wrote custom mainline `drivers/media/i2c/imx268.c`, and enabled `CONFIG_UDMABUF=y` (patches `0020`–`0021`). Verified all 3 sensors live in `libcamera` + Adreno 540 `FD540` GPU SoftISP + PipeWire (`30 fps` 13MP rear, `30.68 fps` 8MP / `90.83 fps` 720p front).
+- [ ] VCM autofocus (`ak7371`), camera LED flash (`pmi8998_flash`)
+- [ ] SLPI Sensors (auto-rotate), Fingerprint (`FPC1020`), NFC (`i2c_6`), ToF/Laser AF (`VL53L0X` @ `i2c_2`)
 
 ### Phase 6: postmarketOS / Nura (`pmaports`) Integration — `LIVE ON HARDWARE` 🎉
 - [x] Synced `pmaports/` to latest `https://gitlab.nura.eco/nura/pmaports.git` (`bdab04d`), upgraded `pmbootstrap` to `3.13.1`, and committed branch `essential-mata-6.12` (`043f4d8`) with all 4 packages (`linux-postmarketos-qcom-msm8998` `6.12.123-r2` + 4-patch series + `CONFIG_RD_ZSTD=y` + `CONFIG_USB_CONFIGFS_NCM=y`, `device-essential-mata` + `mata-touchd` OpenRC & systemd services, `soc-qcom-msm8998`, and `firmware-essential-mata` with all 99 firmware blobs)

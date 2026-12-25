@@ -33,7 +33,7 @@
 | **SMS** | **Working** | Confirmed working over Verizon 4G LTE on live hardware |
 | **Top-Bezel RGB Notification LED** | **Working** | `pmi8998_lpg` (`/sys/class/leds/rgb:status`, channels 3/4/5 = Blue/Green/Red) |
 | **Physical Buttons** | **Working** | Power (`pm8998_pon` `pwrkey`, wakeup-enabled) + Volume Up/Down (`gpio-keys`, wakeup-enabled) |
-| **Rear Cameras (13MP RGB + 13MP Mono)** | **Working** | `qcom,msm8998-camss` (3× CSIPHY v5.01 Gen2, 4× CSID 4.7, ISPIF v3.0, 2× VFE 4.8 + `mmss_smmu` SIDs `0xc00..0xc03`) + CCI I2C + dual Sony `imx258` (`0-001a` RGB + `1-0010` Mono, `24 MHz` MCLK, `reset-gpios`), hardware-verified `59 fps` raw (`1048×780`), `30.17 fps` full 13MP (`4208×3120`), and `libcamera` + Adreno 540 `FD540` GPU-accelerated Software ISP (`udmabuf`) color debayering + PipeWire / Phosh Snapshot |
+| **Cameras (Rear 13MP RGB + 13MP Mono + Front 8MP Selfie)** | **Working** | `qcom,msm8998-camss` (3× CSIPHY v5.01 Gen2, 4× CSID 4.7, ISPIF v3.0, 2× VFE 4.8 + `mmss_smmu` SIDs `0xc00..0xc03`) + CCI I2C + dual rear Sony `imx258` (`0-001a` RGB + `1-0010` Mono, `30 fps` 13MP / `59 fps` binned) + custom mainline `imx268` front 8MP selfie driver (`1-001a`, `0x0268`, `30.68 fps` 8MP `3872×2192` / `90.83 fps` `1288×728`), all 3 live in `libcamera` + Adreno 540 `FD540` GPU-accelerated Software ISP (`udmabuf`) + PipeWire / Phosh Snapshot |
 | **Android App Layer (Waydroid)** | **Working** | `waydroid 1.6.3` initialized on Nura (`LineageOS 20.0` arm64 VANILLA + MAINLINE vendor, on-demand `waydroid-container.service`, `CONFIG_ANDROID_BINDER_IPC=y` + `CONFIG_PM_WAKELOCKS=y` + Adreno 540 Mesa GLES) |
 
 ---
@@ -48,7 +48,7 @@
   - Voice calls / VoLTE earpiece & microphone audio routing (ADSP VoiceMMode / SLIMbus / earpiece & mic paths)
   - USB-C PD 9V/12V negotiation & OTG host VBUS boost (`pmi8998_pdphy` @ `0x1700` + parallel charger/OTG boost `smb1381`; 5V USB-C up to `3.0 A` Rp / `2.5 A` FCC fast charging works via `pmi8998_charger`)
   - SLPI sensors (accelerometer / gyroscope / ambient light / auto-rotate via SSC FastRPC / `iio-sensor-proxy`)
-  - Front 8MP selfie camera (`imx268`, no mainline driver yet), VCM autofocus (`ak7371`), camera LED flash (`pmi8998_flash`), NFC (`NXP PN80T` @ `blsp1_i2c6`), fingerprint sensor (`FPC1020`), ToF laser AF (`VL53L0X` @ `blsp1_i2c2`), 60 GHz Click accessory port
+  - VCM autofocus (`ak7371`), camera LED flash (`pmi8998_flash`), NFC (`NXP PN80T` @ `blsp1_i2c6`), fingerprint sensor (`FPC1020`), ToF laser AF (`VL53L0X` @ `blsp1_i2c2`), 60 GHz Click accessory port
 
 ---
 
@@ -74,3 +74,4 @@
 18. `0018` — Fix `qcom-cpufreq-hw` multi-PM-domain `"cprh"` lookup (enabling simultaneous `1.90`/`2.36 GHz` `200 MHz` OSM DVFS + PSCI OSI `C2D`/`C3`/`D4` L2 cluster power collapse at boot) and disable `ufshcd` `0 µs` `cpu_latency_qos` clamp on `qcom,msm8998-ufshc`
 19. `0019` — Enable `pmi8998_charger` (`qcom_smbx` built-in with `pmi8998_rradc`) + `simple-battery` (`3040 mAh`, `4.4 V` FV, `2.5 A` FCC), USB-C Rp `1.5 A`/`3.0 A` current-limit detection, and `IRQF_SHARED` `"usb-plugin"` wake IRQ alongside `pmi8998_fg`
 20. `0020` — Add `qcom,msm8998-camss` (3× CSIPHY v5.01 Gen2, 4× CSID 4.7, ISPIF v3.0, 2× VFE 4.8 + `ispif_res` allocation fix), fix `mmcc-msm8998` `mclk0..3` `.mnd_width = 8` (`24 MHz`), add `reset-gpios` to `imx258`, wire CCI + dual rear 13MP `imx258` (RGB + Mono) in DT, and enable `CONFIG_UDMABUF=y` for GPU-accelerated `libcamera` SoftISP
+21. `0021` — Add Sony `imx268` 8MP front selfie camera V4L2 CCI driver (`drivers/media/i2c/imx268.c`, `3872×2192 @ 30 fps` + `1288×728 @ 90 fps`) and wire `vreg_l22a_2p864`, GPIO 9/65 regulators, `MCLK0`, and `csiphy2` `port@2` in `msm8998-essential-mata.dts`
