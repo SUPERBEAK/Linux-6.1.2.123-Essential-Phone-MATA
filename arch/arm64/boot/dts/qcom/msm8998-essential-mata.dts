@@ -25,6 +25,16 @@
 		bootargs = "clk_ignore_unused pd_ignore_unused fw_devlink=permissive loglevel=8 earlycon ignore_loglevel panic=3";
 	};
 
+	battery: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <3040000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4400000>;
+		constant-charge-voltage-max-microvolt = <4400000>;
+		constant-charge-current-max-microamp = <2500000>;
+		charge-term-current-microamp = <63000>;
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 		label = "gpio-keys";
@@ -472,6 +482,11 @@
 			};
 		};
 	};
+};
+
+&pmi8998_charger {
+	status = "okay";
+	monitored-battery = <&battery>;
 };
 
 &pmi8998_fg {

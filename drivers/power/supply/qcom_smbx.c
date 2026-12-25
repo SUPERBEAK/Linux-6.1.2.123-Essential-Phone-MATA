@@ -597,6 +597,19 @@ static void smb_status_change_work(struct work_struct *work)
 		break;
 	}
 
+	/* Honor USB Type-C Rp current advertisement (1.5A / 3.0A) when higher than APSD */
+	{
+		unsigned int typec_stat = 0;
+
+		if (regmap_read(chip->regmap, chip->base + TYPE_C_STATUS_1,
+				&typec_stat) == 0) {
+			if (typec_stat & UFP_TYPEC_RD3P0_BIT)
+				current_ua = max(current_ua, 3000000U);
+			else if (typec_stat & UFP_TYPEC_RD1P5_BIT)
+				current_ua = max(current_ua, 1500000U);
+		}
+	}
+
 	smb_set_current_limit(chip, current_ua);
 	power_supply_changed(chip->chg_psy);
 }
@@ -934,7 +947,7 @@ static int smb_init_irq(struct smb_chip *chip, int *irq, const char *name,
 		return irqnum;
 
 	rc = devm_request_threaded_irq(chip->dev, irqnum, NULL, handler,
-				       IRQF_ONESHOT, name, chip);
+				       IRQF_ONESHOT | IRQF_SHARED, name, chip);
 	if (rc < 0)
 		return dev_err_probe(chip->dev, rc, "Couldn't request irq %s\n",
 				     name);
@@ -1058,6 +1071,22 @@ static int smb_probe(struct platform_device *pdev)
 		return dev_err_probe(chip->dev, rc, "Couldn't set vbat max\n");
 
 skip_float_voltage:
+	if (power_supply_battery_info_has_prop(chip->batt_info,
+					       POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX)) {
+		int fcc_ua = clamp(chip->batt_info->constant_charge_current_max_ua,
+				   500000, 2500000);
+		unsigned int fcc_sel = fcc_ua / CURRENT_SCALE_FACTOR;
+
+		rc = regmap_update_bits(chip->regmap,
+					chip->base + FAST_CHARGE_CURRENT_CFG,
+					FAST_CHARGE_CURRENT_SETTING_MASK,
+					fcc_sel);
+		if (rc < 0)
+			dev_warn(chip->dev, "Couldn't set fast charge current: %d\n", rc);
+		else
+			dev_info(chip->dev, "Fast charge current set to %d uA\n", fcc_ua);
+	}
+
 	rc = smb_init_irq(chip, &irq, "bat-ov", smb_handle_batt_overvoltage);
 	if (rc < 0)
 		return rc;

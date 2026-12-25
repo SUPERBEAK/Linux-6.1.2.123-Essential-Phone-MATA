@@ -1094,7 +1094,8 @@ static int qcom_fg_probe(struct platform_device *pdev)
 
 		rc = devm_request_threaded_irq(chip->dev, irq, NULL,
 						qcom_fg_handle_usb_plugin,
-						IRQF_ONESHOT, "usb-plugin", chip);
+						IRQF_ONESHOT | IRQF_SHARED,
+						"usb-plugin", chip);
 		if (rc < 0) {
 			pr_err("Couldn't request irq %d\n", irq);
 			return rc;
