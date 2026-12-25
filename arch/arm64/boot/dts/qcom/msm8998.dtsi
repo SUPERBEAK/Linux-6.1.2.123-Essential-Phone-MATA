@@ -723,6 +723,7 @@
 			opp-hz = /bits/ 64 <300000000>;
 			required-opps = <&cprh_opp1>;
 			qcom,pll-override = <0x1200020>;
+			qcom,spare-data = <1>;
 		};
 	};
 
@@ -3836,14 +3837,26 @@
 			};
 		};
 
+		saw_gold: power-manager@17812000 {
+			compatible = "qcom,msm8998-gold-saw2-v4.1-l2", "qcom,saw2";
+			reg = <0x17812000 0x1000>;
+		};
+
+		saw_silver: power-manager@17912000 {
+			compatible = "qcom,msm8998-silver-saw2-v4.1-l2", "qcom,saw2";
+			reg = <0x17912000 0x1000>;
+		};
+
 		cpufreq_hw: cpufreq_hw@17814800 {
 			compatible = "qcom,cpufreq-hw-8998";
 			reg = <0x017914800 0x100>,  <0x017814800 0x100>,
 			      <0x0179c0000 0x1000>, <0x0179c1000 0x1000>,
-			      <0x0179c2000 0x1000>, <0x0179c3000 0x1000>;
+			      <0x0179c2000 0x1000>, <0x0179c3000 0x1000>,
+			      <0x0179d1000 0x1000>;
 			reg-names = "osm-acd0", "osm-acd1",
 				    "osm-domain0", "freq-domain0",
-				    "osm-domain1", "freq-domain1";
+				    "osm-domain1", "freq-domain1",
+				    "apcs-common";
 
 			assigned-clocks = <&gcc HMSS_GPLL0_CLK_SRC>;
 			assigned-clock-rates = <300000000>;

@@ -851,6 +851,9 @@ static void ufs_qcom_advertise_quirks(struct ufs_hba *hba)
 
 	if (of_device_is_compatible(hba->dev->of_node, "qcom,sm8550-ufshc"))
 		hba->quirks |= UFSHCD_QUIRK_BROKEN_LSDBS_CAP;
+
+	if (of_device_is_compatible(hba->dev->of_node, "qcom,msm8998-ufshc"))
+		hba->quirks |= UFSHCD_QUIRK_BROKEN_AUTO_HIBERN8;
 }
 
 static void ufs_qcom_set_phy_gear(struct ufs_qcom_host *host)
@@ -908,6 +911,11 @@ static void ufs_qcom_set_host_params(struct ufs_hba *hba)
 
 static void ufs_qcom_set_caps(struct ufs_hba *hba)
 {
+	if (of_device_is_compatible(hba->dev->of_node, "qcom,msm8998-ufshc")) {
+		hba->caps |= UFSHCD_CAP_WB_EN;
+		return;
+	}
+
 	hba->caps |= UFSHCD_CAP_CLK_GATING | UFSHCD_CAP_HIBERN8_WITH_CLK_GATING;
 	hba->caps |= UFSHCD_CAP_CLK_SCALING | UFSHCD_CAP_WB_WITH_CLK_SCALING;
 	hba->caps |= UFSHCD_CAP_AUTO_BKOPS_SUSPEND;
@@ -1835,6 +1843,9 @@ static int ufs_qcom_probe(struct platform_device *pdev)
 	err = ufshcd_pltfrm_init(pdev, &ufs_hba_qcom_vops);
 	if (err)
 		return dev_err_probe(dev, err, "ufshcd_pltfrm_init() failed\n");
+
+	if (of_device_is_compatible(dev->of_node, "qcom,msm8998-ufshc"))
+		pm_runtime_forbid(dev);
 
 	return 0;
 }

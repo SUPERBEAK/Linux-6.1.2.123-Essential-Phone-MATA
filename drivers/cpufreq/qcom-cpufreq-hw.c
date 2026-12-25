@@ -8,6 +8,7 @@
  */
 
 #include <linux/bitfield.h>
+#include <linux/clk.h>
 #include <linux/cpufreq.h>
 #include <linux/delay.h>
 #include <linux/init.h>
@@ -90,6 +91,15 @@
 /* ACD */
 #define ACD_WRITE_CTL_UPDATE_EN		BIT(0)
 #define ACD_WRITE_CTL_SELECT_SHIFT	1
+
+/* APCS Common OSM RCG (osm_clk_src: 300 MHz hmss_gpll0 / 1.5 = 200 MHz) */
+#define APCS_COMMON_LMH_CMD_RCGR	0x12c
+#define APCS_COMMON_LMH_CFG_RCGR	0x130
+#define LMH_CMD_RCGR_UPDATE		BIT(0)
+#define LMH_CMD_RCGR_ROOT_EN		BIT(1)
+#define LMH_CMD_RCGR_ROOT_OFF		BIT(31)
+#define LMH_CFG_RCGR_DIV_SRC_MASK	(GENMASK(10, 8) | GENMASK(4, 0))
+#define LMH_CFG_RCGR_200MHZ_VAL		((1 << 8) | 2)
 
 /**
  * struct qcom_cpufreq_soc_setup_data - Register offsets for OSM setup
@@ -963,7 +973,12 @@ static int qcom_cpufreq_hw_write_lut(struct device *cpu_dev,
 	 * is always appended to the table (so, at the end of it, right after
 	 * the cluster dvfs entries).
 	 */
-	writel(num_entries, ddata->base + sregs->reg_seq1);
+	/*
+	 * SEQ_REG1 on MSM8998 v2 holds the APM threshold virtual corner
+	 * (matching SEQ_APM_THRESH_VC), while CPRh appends the APM crossover
+	 * corner right after the cluster DVFS entries (num_entries).
+	 */
+	writel(apm_vc, ddata->base + sregs->reg_seq1);
 	ret = qcom_scm_io_writel(SEQUENCER_REG(seq_addr, SEQ_APM_CROSSOVER_VC), num_entries);
 	if (ret)
 		return ret;
@@ -1531,12 +1546,16 @@ static int qcom_cpufreq_hw_osm_setup(struct device *cpu_dev,
 	val = PLL_OVERRIDE_DROOP_EN;
 	writel(val, drv_data->base + setup_regs->reg_pll_override);
 
+	/* Start from LUT index 0 (300 MHz alternate clock) before enabling OSM */
+	writel(0, drv_data->base + drv_data->soc_data->reg_perf_state);
+
 	/* Initialize the Adaptive Clock Distribution */
 	ret = qcom_cpufreq_hw_acd_init(cpu_dev, policy, index);
 	if (ret)
 		return ret;
 
 	/* We're ready: enable the OSM and give it time to boot (5uS) */
+	udelay(OSM_BOOT_TIME_US);
 	writel(1, drv_data->base + drv_data->soc_data->reg_enable);
 	udelay(OSM_BOOT_TIME_US);
 
@@ -1607,7 +1626,8 @@ static int qcom_cpufreq_hw_cpu_init(struct cpufreq_policy *policy)
 	data->res = res;
 	policy->driver_data = data;
 
-	if (readl_relaxed(base + data->soc_data->reg_dcvs_ctrl) & 0x1)
+	if (data->soc_data->reg_dcvs_ctrl &&
+	    (readl_relaxed(base + data->soc_data->reg_dcvs_ctrl) & 0x1))
 		data->per_core_dcvs = true;
 
 	cpu_count = qcom_get_related_cpus(index, policy->cpus);
@@ -1777,7 +1797,7 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 	xo_rate = clk_get_rate(clk);
 	clk_put(clk);
 
-	clk = clk_get(&pdev->dev, "alternate");
+	clk = devm_clk_get_enabled(&pdev->dev, "alternate");
 	if (IS_ERR(clk))
 		return PTR_ERR(clk);
 
@@ -1786,7 +1806,42 @@ static int qcom_cpufreq_hw_driver_probe(struct platform_device *pdev)
 		clk_div++;
 
 	cpu_hw_rate = clk_get_rate(clk) / clk_div;
-	clk_put(clk);
+
+	if (!soc_data->uses_tz) {
+		void __iomem *apcs_common;
+		u32 cfg, cmd;
+
+		apcs_common = devm_platform_ioremap_resource_byname(pdev, "apcs-common");
+		if (IS_ERR(apcs_common))
+			return PTR_ERR(apcs_common);
+
+		cmd = readl(apcs_common + APCS_COMMON_LMH_CMD_RCGR);
+		if (cmd & LMH_CMD_RCGR_ROOT_OFF) {
+			cmd |= LMH_CMD_RCGR_ROOT_EN;
+			writel(cmd, apcs_common + APCS_COMMON_LMH_CMD_RCGR);
+		}
+
+		cfg = readl(apcs_common + APCS_COMMON_LMH_CFG_RCGR);
+		cfg &= ~LMH_CFG_RCGR_DIV_SRC_MASK;
+		cfg |= LMH_CFG_RCGR_200MHZ_VAL;
+		writel(cfg, apcs_common + APCS_COMMON_LMH_CFG_RCGR);
+
+		cmd = readl(apcs_common + APCS_COMMON_LMH_CMD_RCGR);
+		cmd |= LMH_CMD_RCGR_UPDATE | LMH_CMD_RCGR_ROOT_EN;
+		writel(cmd, apcs_common + APCS_COMMON_LMH_CMD_RCGR);
+
+		ret = readl_poll_timeout(apcs_common + APCS_COMMON_LMH_CMD_RCGR,
+					 cmd, !(cmd & LMH_CMD_RCGR_UPDATE),
+					 1, 500);
+		if (ret)
+			dev_warn(&pdev->dev,
+				 "osm_clk_src RCG update timed out: cmd=0x%x cfg=0x%x\n",
+				 cmd, cfg);
+		else
+			dev_info(&pdev->dev,
+				 "osm_clk_src configured to 200 MHz (cmd=0x%x cfg=0x%x)\n",
+				 cmd, cfg);
+	}
 
 	cpufreq_qcom_hw_driver.driver_data = pdev;
 

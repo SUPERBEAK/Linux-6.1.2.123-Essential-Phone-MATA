@@ -2521,10 +2521,14 @@ static int cpr3_debug_info_show(struct seq_file *s, void *unused)
 			   i, fuse->min_uV, fuse->uV, fuse->max_uV,
 			   fuse->quot, corner->freq);
 
-	seq_printf(s, "requested voltage: %d uV\n", thread->corner->last_uV);
-
-	ro_sel = corner->fuse_corner->ring_osc_idx;
-	quot = cpr_read(thread, CPR3_REG_TARGET_QUOT(i, ro_sel));
+	if (thread->corner) {
+		seq_printf(s, "requested voltage: %d uV\n",
+			   thread->corner->last_uV);
+		ro_sel = thread->corner->fuse_corner->ring_osc_idx;
+	} else {
+		ro_sel = thread->fuse_corners[0].ring_osc_idx;
+	}
+	quot = cpr_read(thread, CPR3_REG_TARGET_QUOT(thread->desc->hw_tid, ro_sel));
 	seq_printf(s, "quot_target (%u) = %#02X\n", ro_sel, quot);
 
 	reg = cpr_read(thread, CPR3_REG_RESULT0(i));
