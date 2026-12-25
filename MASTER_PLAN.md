@@ -72,7 +72,8 @@
 - [x] **System Suspend (`s2idle`) + Full PSCI OSI `C2D`/`C3`/`D4` L2 Cluster Power Collapse VERIFIED & ENABLED AT BOOT!** Enabled `CONFIG_SUSPEND=y`, `CONFIG_PM_WAKELOCKS=y`, `CONFIG_FW_CACHE=y`, and `CONFIG_QCOM_MPM=y`; fixed UFS resume `LINERESET` (`pa_err 0x80000010`) with `spm_lvl = UFS_PM_LVL_5` and cleared `ufshcd` `0 µs` `cpu_latency_qos` clamp (`ufshcd_pm_qos_exit`); wired MSM8998 MPM (`apss_mpm@7781b8`) + PSCI OSI `CPU_PD0..7` → `CLUSTER_0/1_PD` (`0x41000043` `C3+D4`) and fixed `qcom-cpufreq-hw` multi-PM-domain `"cprh"` lookup (patches `0017`–`0018`). Verified simultaneous `1.90`/`2.36 GHz` OSM DVFS + ~97% Silver/Gold `D4` L2 cluster collapse residency (screen `On` & `Off`, zero `dpu error enc 32`) + clean `s2idle` suspend/RTC-wakeup (`fail: 0`), and unmasked systemd `suspend.target`.
 - [ ] Optional deeper `s2idle`-only `E3` (`0x42000343` `notify-rpm`) / vMPM `TIMER0`/`TIMER1` sclk wakeup timer + removing `clk_ignore_unused pd_ignore_unused` for RPM `vlow`/`vmin`
 - [ ] Voice call / VoLTE earpiece & microphone audio routing
-- [ ] Charging (`pmi8998_charger` + `smb1381`) & USB-C PD (`pmi8998_pdphy`)
+- [x] **Charging (`pmi8998_charger` / `qcom_smbx` + `pmi8998_rradc` + `simple-battery`) LIVE!** Enabled `pmi8998_charger` built-in with Essential PH-1 `3040 mAh` / `4.4 V` FV / `2.5 A` FCC profile, APSD SDP/CDP/DCP + USB-C Rp `1.5 A`/`3.0 A` current detection, and shared `"usb-plugin"` wake IRQ (patch `0019`). Verified live `/sys/class/power_supply/pmi8998-charger/` (`usbin_v`, `usbin_i`, `USB_TYPE`) and UPower `line_power_pmi8998_charger` + `time to full`.
+- [ ] Optional 9V/12V USB-C PD (`pmi8998_pdphy` @ `0x1700`) & OTG VBUS boost (`smb1381`)
 - [ ] SLPI Sensors (auto-rotate), Cameras, Fingerprint, NFC (`i2c_6`), ToF/Laser AF (`VL53L0X` @ `i2c_2`)
 
 ### Phase 6: postmarketOS / Nura (`pmaports`) Integration — `LIVE ON HARDWARE` 🎉

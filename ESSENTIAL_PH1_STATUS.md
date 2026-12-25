@@ -23,7 +23,7 @@
 | **USB-C Gadget (NCM / SSH)** | **Working** | `a800000.dwc3` peripheral mode, USB NCM Ethernet (`172.16.42.1`) + SSH (clean suspend/resume re-enumeration) |
 | **CPU Frequency Scaling** | **Working** | MSM8998 `SAW4` AVS (`17812000`/`17912000`) + `CPR3` + `qcom-cpufreq-hw-8998` OSM (`200 MHz` `osm_clk_src`, hardware-verified `300 MHz` idle up to real `1.90 GHz` silver / `2.36 GHz` gold, `7.98×` CPU speedup & `8.47 GB/s` single-core RAM `memcpy`, `schedutil` governor) |
 | **System Suspend (`s2idle`) & Deep CPU/L2 Idle (`C2D`/`C3`/`D4`)** | **Working** | `CONFIG_SUSPEND=y`, `CONFIG_PM_WAKELOCKS=y`, `CONFIG_FW_CACHE=y`, `CONFIG_QCOM_MPM=y` + MSM8998 MPM wakeup controller (`apss_mpm@7781b8` → `spmi_bus` PM8998 `pwrkey`/`rtc`/`gpio-keys`, `usb3`, `tlmm`) + PSCI OS-Initiated (`OSI`) per-core `C2D`/`C3` (`0x40000003`) & full Silver+Gold L2 cluster power collapse `D4` (`0x41000043`, ~97% idle residency with `200 MHz` OSM DVFS active) + `UFS_PM_LVL_5` + `ufshcd_pm_qos_exit`; systemd `suspend.target` unmasked & verified `fail: 0` |
-| **Battery Fuel Gauge** | **Working** | `pmi8998_fg` (`qcom_fg`, `/sys/class/power_supply/bms`) — accurate percentage, voltage, temperature, and charging status |
+| **Battery Fuel Gauge & Charger** | **Working** | `pmi8998_fg` (`qcom_fg` `/sys/class/power_supply/bms`) + `pmi8998_charger` (`qcom_smbx` `/sys/class/power_supply/pmi8998-charger`, `4.4 V` FV, `2.5 A` FCC, APSD SDP/CDP/DCP + USB-C Rp `1.5 A`/`3.0 A` detection, `pmi8998_rradc` live `usbin_v`/`usbin_i`, shared `usb-plugin` wake IRQ, UPower `line_power` + `time to full`) |
 | **Speaker Audio** | **Working** | ADSP APR (`q6afe`/`q6asm`/`q6adm`/`q6routing`) → `QUATERNARY_MI2S_RX` → `TFA9891` amp + ALSA UCM2 + PipeWire |
 | **Bluetooth** | **Working** | `WCN3990` (`hci0` `UP RUNNING`, `qca/crbtfw21.tlv` + `qca/crnv21.bin`) |
 | **Wi-Fi (2.4 GHz & 5 GHz)** | **Working** | `WCN3990` (`ath10k_snoc` `wlan0`, 802.11ac 2.4/5 GHz, verified DHCP + HTTPS + clean disconnect/toggle & seamless handover to 4G LTE) |
@@ -45,7 +45,7 @@
 - **Wi-Fi WoWLAN in `s2idle`:** By default (when WoWLAN triggers are not configured in userspace), `cfg80211` cleanly disconnects `wlan0` on suspend and `NetworkManager` re-associates within ~2.6s on resume; WCN3990 firmware advertises `wowlan` capability if connected standby is desired.
 - **Not Yet Brought Up / Verified:**
   - Voice calls / VoLTE earpiece & microphone audio routing (ADSP VoiceMMode / SLIMbus / earpiece & mic paths)
-  - USB-C PD & fast charging (`pmi8998_charger` / `smb1381` / `pmi8998_pdphy`; battery fuel gauge `pmi8998_fg` works and reports USB charging state/current)
+  - USB-C PD 9V/12V negotiation & OTG host VBUS boost (`pmi8998_pdphy` @ `0x1700` + parallel charger/OTG boost `smb1381`; 5V USB-C up to `3.0 A` Rp / `2.5 A` FCC fast charging works via `pmi8998_charger`)
   - SLPI sensors (accelerometer / gyroscope / ambient light / auto-rotate via SSC FastRPC / `iio-sensor-proxy`)
   - Cameras (`camss` / IMX258), NFC (`NXP PN80T` @ `blsp1_i2c6`), fingerprint sensor (`FPC1020`), ToF laser AF (`VL53L0X` @ `blsp1_i2c2`), 60 GHz Click accessory port
 
@@ -71,3 +71,4 @@
 16. `0016` — Fix MSM8998 real hardware CPU DVFS (`1.90` / `2.36 GHz`: add L2 `SAW4` AVS `17812000`/`17912000` DT nodes + `spm.c` zero-seq guard, configure `200 MHz` `osm_clk_src` + keep `hmss_gpll0_clk_src` & `gcc_hmss_ahb_clk` enabled, fix `SEQ_REG1` `apm_vc` & `per_core_dcvs` guard) and disable broken UFS auto-Hibern8 / runtime-PM autosuspend (`0` `host_reset` freezes)
 17. `0017` — Add MSM8998 Always-On MPM wakeup interrupt controller (`apss_mpm@7781b8` for `spmi_bus`, `usb3`, `tlmm`), switch PSCI CPU/Cluster PM domains to OS-Initiated (`OSI`) mode (`0x41000043` `C3+D4`), and default `qcom,msm8998-ufshc` system suspend to `UFS_PM_LVL_5` (`s2idle` PowerDown + clean cold-PHY re-link)
 18. `0018` — Fix `qcom-cpufreq-hw` multi-PM-domain `"cprh"` lookup (enabling simultaneous `1.90`/`2.36 GHz` `200 MHz` OSM DVFS + PSCI OSI `C2D`/`C3`/`D4` L2 cluster power collapse at boot) and disable `ufshcd` `0 µs` `cpu_latency_qos` clamp on `qcom,msm8998-ufshc`
+19. `0019` — Enable `pmi8998_charger` (`qcom_smbx` built-in with `pmi8998_rradc`) + `simple-battery` (`3040 mAh`, `4.4 V` FV, `2.5 A` FCC), USB-C Rp `1.5 A`/`3.0 A` current-limit detection, and `IRQF_SHARED` `"usb-plugin"` wake IRQ alongside `pmi8998_fg`

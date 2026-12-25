@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=19
+pkgrel=20
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -47,6 +47,7 @@ source="
 	0016-mata-fix-MSM8998-CPU-DVFS-SAW4-AVS-OSM-200MHz-clk-SE.patch
 	0017-mata-add-MSM8998-MPM-wakeup-PSCI-OSI-CPU-cluster-dom.patch
 	0018-mata-fix-multi-PD-CPRh-lookup-for-2.36GHz-DVFS-enabl.patch
+	0019-mata-enable-PMI8998-charger-qcom_smbx-with-2.5A-FCC-.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -85,7 +86,7 @@ package() {
 
 sha512sums="
 11016f5194581ccec445633f4911e58db626170cc691bae992cb5e8a4b88b425c2627f289bd3ff9744870ba42270df7ed650d08a7cbb9afb4fc81445e7682762  linux-6.12.123.tar.xz
-821571483ce383a86b0d4c797f0c6176d2c99ca9acdc405f83128e71b9ec08ef1eb575e26e816e02f0d6e299f360f78c8eb60585654eb328f869beb256fb8c2e  config-postmarketos-qcom-msm8998.aarch64
+83fb9b913730762f603fa223dac52030aaf39548c1c9fae6ebd0d22c380dc1e489b9accafc677708e9beb9f901068b7ac55ed3ba4147b0e5316500828a0065ca  config-postmarketos-qcom-msm8998.aarch64
 314027a46057480a9af82e964552f15d63eb9232adf2f9fa3096ebae0eb02b8f41de5669eb803618290e8ea974fe2b122869c90ad40462eda72c1d6b21a9be6e  0001-mata-bring-up-1440x2560-60Hz-DSC-display-WLED-TFA989.patch
 1b8ff215519f3b87c647d7e8f4f76d6d76d043a729aed3511613c0194dcb34f6a867d7938ba29b569e616b5196b7c39fd57f7feff25d5ae03d9851d51c5ffe67  0002-mata-enable-SLPI-remoteproc-FastRPC-VMID_SSC_Q6-38-f.patch
 2c6dab146d9b9b707d215da05762fe7c3e83aa4dc506dd96738af91786cbe63080145b1380a4e1440856685f06b2716da58a519de3d2026f572f7770b6494eb7  0003-mata-enable-Adreno-540-GPU-PM8005-S1-VDD_GFX-NT35597.patch
@@ -104,4 +105,5 @@ c5ba4195f888b01bfd50437f504e756ffdffdeeaec45321dad08662364ccf85aa094e74b7ef4f83b
 1562b244c9fb2124d460b77d8c2c34aa410742e429156c5b2e35583d0ef45293f01d9f50d7f51af88405c9ac692dfdf4d7f054c82c88f1d06bf299a6fc6565b4  0016-mata-fix-MSM8998-CPU-DVFS-SAW4-AVS-OSM-200MHz-clk-SE.patch
 3d9dd82e7129a07e67c82f325331a2cada022ee77f20cdcc6275ec5d58c60216e859c9cc3d48f361fb99055419fc98e9bff423b53d09a43f5d462f1f79230c32  0017-mata-add-MSM8998-MPM-wakeup-PSCI-OSI-CPU-cluster-dom.patch
 	0018-mata-fix-multi-PD-CPRh-lookup-for-2.36GHz-DVFS-enabl.patch
+	0019-mata-enable-PMI8998-charger-qcom_smbx-with-2.5A-FCC-.patch
 "
