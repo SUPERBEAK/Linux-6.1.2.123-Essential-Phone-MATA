@@ -150,7 +150,7 @@
     - **Reproducible build & flash command:**
       ```bash
       # Bind-mount avoids space in workspace path for Linux Makefile
-      sudo mount --bind "/mnt/WDBlack/Antigravity Projects/Ph-1/linux-msm8998" /mnt/ph1-linux
+      sudo mount --bind "/path/to/linux-msm8998" /mnt/ph1-linux
       make -C /mnt/ph1-linux ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) Image.gz qcom/msm8998-essential-mata.dtb
       cat /mnt/ph1-linux/arch/arm64/boot/Image.gz /mnt/ph1-linux/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dtb > /tmp/ph1-Image.gz-dtb
       mkbootimg --kernel /tmp/ph1-Image.gz-dtb \
