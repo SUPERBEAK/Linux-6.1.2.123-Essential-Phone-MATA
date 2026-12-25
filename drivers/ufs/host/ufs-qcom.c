@@ -913,6 +913,14 @@ static void ufs_qcom_set_caps(struct ufs_hba *hba)
 {
 	if (of_device_is_compatible(hba->dev->of_node, "qcom,msm8998-ufshc")) {
 		hba->caps |= UFSHCD_CAP_WB_EN;
+		/*
+		 * qmp_ufs_disable() asserts QPHY_SW_RESET and powers off PHY
+		 * clocks/regulators during system suspend, so resuming from
+		 * UIC_LINK_HIBERN8_STATE (UFS_PM_LVL_3) triggers LINERESET
+		 * (pa_err 0x80000010). Use UFS_PM_LVL_5 (Device PowerDown +
+		 * UIC_LINK_OFF_STATE) for clean cold-PHY re-link on resume.
+		 */
+		hba->spm_lvl = UFS_PM_LVL_5;
 		return;
 	}
 

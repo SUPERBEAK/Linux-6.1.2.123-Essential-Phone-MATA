@@ -495,20 +495,25 @@
 	status = "okay";
 };
 
+/*
+ * Register PSCI OSI cpuidle states with CPUIDLE_FLAG_OFF (disable=1 at boot)
+ * so boot defaults safely to WFI while allowing runtime enablement of C2D/C3/D4
+ * via /sys/devices/system/cpu/cpuX/cpuidle/stateN/disable.
+ */
 &LITTLE_CPU_SLEEP_0 {
-	status = "disabled";
+	qcom,default-disabled;
 };
 
 &LITTLE_CPU_SLEEP_1 {
-	status = "disabled";
+	qcom,default-disabled;
 };
 
 &BIG_CPU_SLEEP_0 {
-	status = "disabled";
+	qcom,default-disabled;
 };
 
 &BIG_CPU_SLEEP_1 {
-	status = "disabled";
+	qcom,default-disabled;
 };
 
 &remoteproc_adsp {
