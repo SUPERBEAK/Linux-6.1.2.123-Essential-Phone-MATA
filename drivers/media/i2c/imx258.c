@@ -4,6 +4,7 @@
 #include <linux/acpi.h>
 #include <linux/clk.h>
 #include <linux/delay.h>
+#include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
 #include <linux/pm_runtime.h>
@@ -677,6 +678,7 @@ struct imx258 {
 	struct mutex mutex;
 
 	struct clk *clk;
+	struct gpio_desc *reset_gpio;
 	struct regulator_bulk_data supplies[IMX258_NUM_SUPPLIES];
 };
 
@@ -1116,15 +1118,24 @@ static int imx258_power_on(struct device *dev)
 	if (ret) {
 		dev_err(dev, "failed to enable clock\n");
 		regulator_bulk_disable(IMX258_NUM_SUPPLIES, imx258->supplies);
+		return ret;
 	}
 
-	return ret;
+	if (imx258->reset_gpio) {
+		gpiod_set_value_cansleep(imx258->reset_gpio, 0);
+		usleep_range(2000, 3000);
+	}
+
+	return 0;
 }
 
 static int imx258_power_off(struct device *dev)
 {
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx258 *imx258 = to_imx258(sd);
+
+	if (imx258->reset_gpio)
+		gpiod_set_value_cansleep(imx258->reset_gpio, 1);
 
 	clk_disable_unprepare(imx258->clk);
 	regulator_bulk_disable(IMX258_NUM_SUPPLIES, imx258->supplies);
@@ -1189,6 +1200,8 @@ static int imx258_identify_module(struct imx258 *imx258)
 			IMX258_CHIP_ID, val);
 		return -EIO;
 	}
+
+	dev_info(&client->dev, "identified IMX258 sensor (chip id 0x%04llx)\n", val);
 
 	return 0;
 }
@@ -1376,6 +1389,12 @@ static int imx258_probe(struct i2c_client *client)
 	if (ret)
 		return dev_err_probe(&client->dev, ret,
 				     "failed to get regulators\n");
+
+	imx258->reset_gpio = devm_gpiod_get_optional(&client->dev, "reset",
+						     GPIOD_OUT_HIGH);
+	if (IS_ERR(imx258->reset_gpio))
+		return dev_err_probe(&client->dev, PTR_ERR(imx258->reset_gpio),
+				     "failed to get reset gpio\n");
 
 	imx258->clk = devm_clk_get_optional(&client->dev, NULL);
 	if (IS_ERR(imx258->clk))

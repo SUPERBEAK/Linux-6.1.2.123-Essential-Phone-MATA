@@ -830,7 +830,8 @@ static int ispif_set_stream(struct v4l2_subdev *sd, int enable)
 		ispif_select_cid(ispif, intf, cid, vfe, 1);
 		ispif_config_irq(ispif, intf, vfe, 1);
 		if (camss->res->version == CAMSS_8x96 ||
-		    camss->res->version == CAMSS_660)
+		    camss->res->version == CAMSS_660 ||
+		    camss->res->version == CAMSS_8998)
 			ispif_config_pack(ispif,
 					  line->fmt[MSM_ISPIF_PAD_SINK].code,
 					  intf, cid, vfe, 1);
@@ -848,7 +849,8 @@ static int ispif_set_stream(struct v4l2_subdev *sd, int enable)
 
 		mutex_lock(&ispif->config_lock);
 		if (camss->res->version == CAMSS_8x96 ||
-		    camss->res->version == CAMSS_660)
+		    camss->res->version == CAMSS_660 ||
+		    camss->res->version == CAMSS_8998)
 			ispif_config_pack(ispif,
 					  line->fmt[MSM_ISPIF_PAD_SINK].code,
 					  intf, cid, vfe, 0);
@@ -1111,7 +1113,8 @@ int msm_ispif_subdev_init(struct camss *camss,
 	if (camss->res->version == CAMSS_8x16)
 		ispif->line_num = 2;
 	else if (camss->res->version == CAMSS_8x96 ||
-		 camss->res->version == CAMSS_660)
+		 camss->res->version == CAMSS_660 ||
+		 camss->res->version == CAMSS_8998)
 		ispif->line_num = 4;
 	else
 		return -EINVAL;
@@ -1130,7 +1133,8 @@ int msm_ispif_subdev_init(struct camss *camss,
 			ispif->line[i].nformats =
 					ARRAY_SIZE(ispif_formats_8x16);
 		} else if (camss->res->version == CAMSS_8x96 ||
-			   camss->res->version == CAMSS_660) {
+			   camss->res->version == CAMSS_660 ||
+			   camss->res->version == CAMSS_8998) {
 			ispif->line[i].formats = ispif_formats_8x96;
 			ispif->line[i].nformats =
 					ARRAY_SIZE(ispif_formats_8x96);
@@ -1162,7 +1166,8 @@ int msm_ispif_subdev_init(struct camss *camss,
 		ret = devm_request_irq(dev, ispif->irq, ispif_isr_8x16,
 			       IRQF_TRIGGER_RISING, ispif->irq_name, ispif);
 	else if (camss->res->version == CAMSS_8x96 ||
-		 camss->res->version == CAMSS_660)
+		 camss->res->version == CAMSS_660 ||
+		 camss->res->version == CAMSS_8998)
 		ret = devm_request_irq(dev, ispif->irq, ispif_isr_8x96,
 			       IRQF_TRIGGER_RISING, ispif->irq_name, ispif);
 	else

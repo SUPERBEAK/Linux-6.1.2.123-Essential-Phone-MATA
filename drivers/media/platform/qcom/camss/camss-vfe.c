@@ -340,6 +340,7 @@ static u32 vfe_src_pad_code(struct vfe_line *line, u32 sink_code,
 		break;
 	case CAMSS_8x96:
 	case CAMSS_660:
+	case CAMSS_8998:
 	case CAMSS_845:
 	case CAMSS_8250:
 	case CAMSS_8280XP:
