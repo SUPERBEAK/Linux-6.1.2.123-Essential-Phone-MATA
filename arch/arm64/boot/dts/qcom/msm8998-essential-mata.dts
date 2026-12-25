@@ -279,6 +279,11 @@
 	qcom,enabled-strings = <0 1 2 3>;
 };
 
+&pmi8998_haptics {
+	status = "okay";
+	qcom,wave-play-rate-us = <4255>;
+};
+
 &usb3 {
 	status = "okay";
 };
