@@ -1,0 +1,5 @@
+#!/bin/sh
+if command -v rc-update >/dev/null 2>&1; then
+	rc-update add mata-touchd default 2>/dev/null || true
+fi
+exit 0

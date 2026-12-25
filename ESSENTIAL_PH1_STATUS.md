@@ -3,7 +3,11 @@
 **Device:** Essential Phone PH-1 (`essential-mata`, Qualcomm Snapdragon 835 / `msm8998`)  
 **Kernel:** Mainline Linux `6.12.123` LTS (`arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts`)  
 **Userspace:** Nura / postmarketOS `systemd-edge` (Phosh) on `slot_a`  
-**Last Verified on Hardware:** 2026-12-24
+**Last Verified on Hardware:** 2026-12-25  
+**Kernel Config:** [`arch/arm64/configs/mata_6.12.config`](arch/arm64/configs/mata_6.12.config)  
+**Device Tree:** [`arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts`](arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts)  
+**Userspace & Nura Packaging:** [`tools/mata/`](tools/mata/) (`mata-touchd.c`, `mata-qmi-uim-fix.c`, `pmaports/`)  
+**Bringup Plan & Hardware Map:** [`MASTER_PLAN.md`](MASTER_PLAN.md) · [`MATA_HARDWARE_MAP.md`](MATA_HARDWARE_MAP.md)
 
 ---
 
@@ -13,10 +17,12 @@
 | :--- | :--- | :--- |
 | **Display (Panel + Backlight)** | **Working** | Native `1312×2560 @ 60 Hz` visible area (`1440×2560` DSC over DSI0, Novatek `NT35597`, DPU `+64 px` active-area offset, `pmi8998_wled` backlight, Phosh teardrop notch cutout) |
 | **GPU (3D Acceleration)** | **Working** | Adreno 540 (`FD540`, OpenGL ES 3.1 on Mesa, `PM8005 S1` `VDD_GFX` supply, ZAP shader loaded) |
-| **Touchscreen + Sleep/Wake** | **Working** | Qualcomm `QTC800S` via SLPI FastRPC (`VMID_SSC_Q6 = 38`) + userspace `/dev/uinput` daemon `mata-touchd` + `mata-touch-wake.service` |
-| **UFS Internal Storage** | **Working** | All 6 UFS LUNs (`/dev/sda`–`/dev/sdf`), ext4 rootfs on `slot_a` (`system_a`), GPT `successful_boot` flag set |
-| **USB-C Gadget (NCM / SSH)** | **Working** | `a800000.dwc3` peripheral mode, USB NCM Ethernet (`172.16.42.1`) + SSH |
-| **CPU Frequency Scaling** | **Working** | MSM8998 `CPR3` + `qcom-cpufreq-hw-8998` OSM (`300 MHz` idle up to `1.90 GHz` silver / `2.36 GHz` gold, `schedutil` governor, WFI-only `cpuidle`) |
+| **Touchscreen + Sleep/Wake** | **Working** | Qualcomm `QTC800S` via SLPI FastRPC (`VMID_SSC_Q6 = 38`) + userspace `/dev/uinput` daemon `mata-touchd` (native in-process DRM `dpms` `UTF_Stop`/`UTF_Start` recovery + `CLOCK_BOOTTIME` system-suspend resync) |
+| **Haptics (Vibration Motor)** | **Working** | `pmi8998_haptics` (`qcom-pmi8998-haptics`, `4255 µs` LRA on `/dev/input/event0`, `FF_RUMBLE` + `feedbackd` verified live) |
+| **UFS Internal Storage** | **Working** | All 6 UFS LUNs (`/dev/sda`–`/dev/sdf`), clean `e2fsck` ext4 rootfs on `slot_a` (`system_a`), GPT `successful_boot` flag set, broken UFS auto-Hibern8 / runtime-PM autosuspend disabled in `ufs-qcom` (`0` `host_reset` stalls, `194.1 MB/s` writes, `UFS_PM_LVL_5` clean PowerDown across system suspend) |
+| **USB-C Gadget (NCM / SSH)** | **Working** | `a800000.dwc3` peripheral mode, USB NCM Ethernet (`172.16.42.1`) + SSH (clean suspend/resume re-enumeration) |
+| **CPU Frequency Scaling** | **Working** | MSM8998 `SAW4` AVS (`17812000`/`17912000`) + `CPR3` + `qcom-cpufreq-hw-8998` OSM (`200 MHz` `osm_clk_src`, hardware-verified `300 MHz` idle up to real `1.90 GHz` silver / `2.36 GHz` gold, `7.98×` CPU speedup & `8.47 GB/s` single-core RAM `memcpy`, `schedutil` governor) |
+| **System Suspend (`s2idle`)** | **Working** | `CONFIG_SUSPEND=y`, `CONFIG_PM_WAKELOCKS=y`, `CONFIG_FW_CACHE=y`, `CONFIG_QCOM_MPM=y` + MSM8998 MPM wakeup controller (`apss_mpm@7781b8` → `spmi_bus` PM8998 `pwrkey`/`rtc`/`gpio-keys`, `usb3`, `tlmm`) + `UFS_PM_LVL_5`; verified full `s2idle` suspend & PM8998 hardware RTC wakeup (`fail: 0`) with clean Wi-Fi/USB recovery |
 | **Battery Fuel Gauge** | **Working** | `pmi8998_fg` (`qcom_fg`, `/sys/class/power_supply/bms`) — accurate percentage, voltage, temperature, and charging status |
 | **Speaker Audio** | **Working** | ADSP APR (`q6afe`/`q6asm`/`q6adm`/`q6routing`) → `QUATERNARY_MI2S_RX` → `TFA9891` amp + ALSA UCM2 + PipeWire |
 | **Bluetooth** | **Working** | `WCN3990` (`hci0` `UP RUNNING`, `qca/crbtfw21.tlv` + `qca/crnv21.bin`) |
@@ -26,19 +32,24 @@
 | **4G LTE Cellular Data** | **Working** | Dual-stack IPv4 & IPv6 on `rmnet_ipa0` / `qmapmux0.1` (`apn=vzwinternet`) auto-connects on cold boot; verified `0%` packet loss (`58 ms` IPv4 / `64 ms` IPv6) and pure-LTE TLS 1.3 HTTPS (`https://one.one.one.one/cdn-cgi/trace`) |
 | **SMS** | **Working** | Confirmed working over Verizon 4G LTE on live hardware |
 | **Top-Bezel RGB Notification LED** | **Working** | `pmi8998_lpg` (`/sys/class/leds/rgb:status`, channels 3/4/5 = Blue/Green/Red) |
-| **Physical Buttons** | **Working** | Power (`pm8998_pon`) + Volume Up/Down (`gpio-keys`) |
+| **Physical Buttons** | **Working** | Power (`pm8998_pon` `pwrkey`, wakeup-enabled) + Volume Up/Down (`gpio-keys`, wakeup-enabled) |
+| **Android App Layer (Waydroid)** | **Working** | `waydroid 1.6.3` initialized on Nura (`LineageOS 20.0` arm64 VANILLA + MAINLINE vendor, on-demand `waydroid-container.service`, `CONFIG_ANDROID_BINDER_IPC=y` + `CONFIG_PM_WAKELOCKS=y` + Adreno 540 Mesa GLES) |
 
 ---
 
 ## Known Issues & Remaining Bringup Items
 
-- **System Suspend (`s2idle`):** Idle system suspend is currently masked (`sleep.target`/`suspend.target`) pending WCN3990/MPSS suspend-resume fixes.
+- **Deep PSCI CPU Idle (`C2D`/`C3`/`D4` & `E3` RPM `vlow`/`vmin`):**
+  - Essential's TrustZone PSCI firmware only supports **OS-Initiated (`OSI`)** mode (`SET_SUSPEND_MODE(PC)` returns `-3` / `DENIED`), and entering system-level `E3` (`0x42000343`, `notify-rpm`) during runtime `cpuidle` power-collapses APSS `QTMR` (`timer@17920000`) while mainline `irq-qcom-mpm` does not program vMPM `TIMER0`/`TIMER1` (`0x7781b8+0x00`), causing DPU command-mode frame timeouts (`dpu error enc 32`) when the screen is active.
+  - Patch `0017` wires the PSCI OSI `CPU_PD0..7` → `CLUSTER_0/1_PD` (`0x41000043` `C3+D4`, without runtime `E3`) topology parented to `&mpm` with `qcom,default-disabled` (`CPUIDLE_FLAG_OFF`), booting safely in WFI mode while exposing `/sys/devices/system/cpu/cpu*/cpuidle/state*/disable` for live runtime validation.
+  - Next steps for deep power collapse: live-verify `C3`/`D4` (`state2`) via sysfs on `#30`, unmask systemd `sleep.target`/`suspend.target`, and add vMPM sclk wakeup timer / `s2idle`-only `E3` (`0x42000343`) + remove `clk_ignore_unused pd_ignore_unused` so RPM `vlow`/`vmin` residency increments during sleep.
+- **Systemd Auto-Suspend Mask:** `/etc/systemd/system/{sleep,suspend,hybrid-sleep}.target` remain masked on the live rootfs until physical Power-button wake + Phosh idle suspend are verified on `#30`.
+- **Wi-Fi WoWLAN in `s2idle`:** By default (when WoWLAN triggers are not configured in userspace), `cfg80211` cleanly disconnects `wlan0` on suspend and `NetworkManager` re-associates within ~2.6s on resume; WCN3990 firmware advertises `wowlan` capability if connected standby is desired.
 - **Not Yet Brought Up / Verified:**
-  - Voice calls / VoLTE earpiece & microphone audio routing
-  - USB-C PD & fast charging (`pmi8998_charger` / `smb1381` / `pmi8998_pdphy`)
-  - Haptics (`pmi8998_haptics`)
-  - SLPI sensors (accelerometer / gyroscope / auto-rotate)
-  - Cameras, NFC, fingerprint sensor, ToF laser AF
+  - Voice calls / VoLTE earpiece & microphone audio routing (ADSP VoiceMMode / SLIMbus / earpiece & mic paths)
+  - USB-C PD & fast charging (`pmi8998_charger` / `smb1381` / `pmi8998_pdphy`; battery fuel gauge `pmi8998_fg` works and reports USB charging state/current)
+  - SLPI sensors (accelerometer / gyroscope / ambient light / auto-rotate via SSC FastRPC / `iio-sensor-proxy`)
+  - Cameras (`camss` / IMX258), NFC (`NXP PN80T` @ `blsp1_i2c6`), fingerprint sensor (`FPC1020`), ToF laser AF (`VL53L0X` @ `blsp1_i2c2`), 60 GHz Click accessory port
 
 ---
 
@@ -58,3 +69,6 @@
 12. `0012` — IPA v3.1 filter-table zero-rule init, ep9 filter flag, and `IPA_CMD_HDR_INIT_SYSTEM` (fixes `16c0000.iommu` `0x38` SMMU fault)
 13. `0013` — IPA v3.1 / GSI v1.x `CH_C_QOS.WRR_WEIGHT = 1` (fixes RE arbiter starvation after 1st TRE) & `pm_runtime_forbid` on IPA `< v4.0` (fixes `SUSPEND_EN` vs `ipa_isr_thread` deadlock)
 14. `0014` — `ath10k`: fix WCN3990 `wlan_process` crash on STA disconnect/radio toggle (junk-key pairwise `DISABLE_KEY`, `VDEV_STOP` before `PEER_DELETE`, skip post-`VDEV_DOWN` `txbf` recalc)
+15. `0015` — Port `qcom-pmi8998-haptics` driver and enable PMI8998 LRA haptics (`4255 µs`)
+16. `0016` — Fix MSM8998 real hardware CPU DVFS (`1.90` / `2.36 GHz`: add L2 `SAW4` AVS `17812000`/`17912000` DT nodes + `spm.c` zero-seq guard, configure `200 MHz` `osm_clk_src` + keep `hmss_gpll0_clk_src` & `gcc_hmss_ahb_clk` enabled, fix `SEQ_REG1` `apm_vc` & `per_core_dcvs` guard) and disable broken UFS auto-Hibern8 / runtime-PM autosuspend (`0` `host_reset` freezes)
+17. `0017` — Add MSM8998 Always-On MPM wakeup interrupt controller (`apss_mpm@7781b8` for `spmi_bus`, `usb3`, `tlmm`), switch PSCI CPU/Cluster PM domains to OS-Initiated (`OSI`) mode (`0x41000043` `C3+D4`) with boot-safe `qcom,default-disabled` (`CPUIDLE_FLAG_OFF`) runtime sysfs toggles, and default `qcom,msm8998-ufshc` system suspend to `UFS_PM_LVL_5` (`s2idle` PowerDown + clean cold-PHY re-link)

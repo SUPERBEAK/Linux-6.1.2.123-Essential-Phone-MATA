@@ -1,0 +1,20 @@
+# Essential Phone PH-1 (mata) mainline firmware package
+pkgname=firmware-essential-mata
+pkgver=10.0.200105.032
+pkgrel=0
+pkgdesc="Proprietary firmware for Essential Phone PH-1 (mata)"
+url="https://essential-images.netlify.app/"
+arch="aarch64"
+license="proprietary"
+options="!check !archcheck !strip !tracedeps textrels"
+source="firmware.files"
+
+package() {
+	while IFS="" read -r fw; do
+		install -Dm644 "$startdir/lib/firmware/$fw" "$pkgdir/usr/lib/firmware/$fw"
+	done < "$srcdir/firmware.files"
+}
+
+sha512sums="
+604efaaf2ccba277e9fff2eb76e19502604f9756d4bd50fc9efba3472c0e42900cc75a4a5213b3ac480e33ab2458eea911c6c9d65ad2b0e7db08eb83bcf9050d  firmware.files
+"

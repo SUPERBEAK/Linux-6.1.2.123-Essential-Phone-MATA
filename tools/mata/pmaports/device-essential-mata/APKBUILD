@@ -1,0 +1,85 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer=""
+pkgname=device-essential-mata
+pkgdesc="Essential Phone PH-1"
+pkgver=11
+pkgrel=0
+url="https://nura.eco"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck !strip !tracedeps"
+depends="
+	linux-postmarketos-qcom-msm8998
+	mkbootimg
+	postmarketos-base
+	soc-qcom-msm8998
+"
+makedepends="devicepkg-dev gcc"
+install="$pkgname.post-install"
+subpackages="
+	$pkgname-nonfree-firmware:nonfree_firmware
+"
+source="
+	deviceinfo
+	kernel-cmdline.conf
+	mata-touchd
+	mata-touchd.initd
+	mata-touchd.service
+	mata-tweaks.service
+	essential-mata.json
+	phosh-notch.conf
+	Essential-PH1.conf
+	Essential-PH1-HiFi.conf
+	mata-qmi-uim-fix.c
+	mata-uim.conf
+"
+
+build() {
+	devicepkg_build $startdir $pkgname
+	${CC:-gcc} -shared -fPIC -O2 -nostdlib \
+		"$srcdir"/mata-qmi-uim-fix.c -o "$srcdir"/libmata-qmi-uim-fix.so
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+	install -Dm755 "$srcdir"/mata-touchd "$pkgdir"/usr/bin/mata-touchd
+	install -Dm755 "$srcdir"/mata-touchd.initd "$pkgdir"/etc/init.d/mata-touchd
+	install -Dm644 "$srcdir"/mata-touchd.service "$pkgdir"/usr/lib/systemd/system/mata-touchd.service
+	mkdir -p "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants
+	ln -s ../mata-touchd.service "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/mata-touchd.service
+	install -Dm644 "$srcdir"/mata-tweaks.service "$pkgdir"/usr/lib/systemd/system/mata-tweaks.service
+	ln -s ../mata-tweaks.service "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/mata-tweaks.service
+	install -Dm644 "$srcdir"/essential-mata.json "$pkgdir"/usr/share/gmobile/display-panels/essential,mata.json
+	install -Dm644 "$srcdir"/phosh-notch.conf "$pkgdir"/usr/lib/systemd/user/mobi.phosh.Shell.service.d/notch.conf
+	install -Dm644 "$srcdir"/Essential-PH1.conf "$pkgdir"/usr/share/alsa/ucm2/Qualcomm/sdm845/Essential-PH1.conf
+	install -Dm644 "$srcdir"/Essential-PH1-HiFi.conf "$pkgdir"/usr/share/alsa/ucm2/Qualcomm/sdm845/Essential-PH1-HiFi.conf
+	mkdir -p "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm845
+	ln -s ../../Qualcomm/sdm845/Essential-PH1.conf "$pkgdir"/usr/share/alsa/ucm2/conf.d/sdm845/Essential-PH1.conf
+	install -Dm755 "$srcdir"/libmata-qmi-uim-fix.so "$pkgdir"/usr/lib/libmata-qmi-uim-fix.so
+	install -Dm644 "$srcdir"/mata-uim.conf "$pkgdir"/usr/lib/systemd/system/ModemManager.service.d/mata-uim.conf
+}
+
+nonfree_firmware() {
+	pkgdesc="Firmware for Essential Phone PH-1 (modem, Wi-Fi, BT, GPU)"
+	depends="
+		firmware-essential-mata
+		linux-firmware-ath10k
+		soc-qcom-msm8998-nonfree-firmware
+	"
+	mkdir "$subpkgdir"
+}
+
+sha512sums="
+8e292964763c25648932ce002f29a0186f155ba935669f2c93dd304562ad3e16878873c7f72947ca24d064468f38947ec838c149f1c1804be3fb4318ea1a016d  deviceinfo
+78079889fc40e2341607ff912ef7827c047b841f69d849873844018ab4e0e447eec0d882ef6782ecbf9aeb32215075ee1bc67c50cb0b031e0bfb2df99d080eae  kernel-cmdline.conf
+ac1628e440433164e450a84a55bba2abe306ef54526015fed6522cbc4d4f6e30ad2b4e73ad4105c2300abddcfc31b16cd1c5cbf90895626dc4827df9d018f8db  mata-touchd
+08eea0510f57af3315124e23065d9cc0c89cb7279b832e9909650218e44a356133f3f5fc27f3c581a99cff0e4b079f3eb7b602701b0458bfdf1058eb0c9ca961  mata-touchd.initd
+f7a7cd7ed7a2f4f44249cac6ebea256b8841550818b6de496a7bb6e77e478687c35a028dc8596454c5eb6df2e0be6f45756a497acb9a22bf5c05485929f1caf5  mata-touchd.service
+514fa7cb71637798fe593b6fd76b3bce651a3385d480d992d84d7794846007d8ac6f343adb6c6b670487a0334b0c62b45f4e3dc0004d6dcefb147e70ab02c735  mata-tweaks.service
+81ddcf435a9e89ac2e6f0c368c1c6e21e347631588da980ed4330416ad77147c73441db6904e00799345a976f70432f242f3ec1f25abe975532dede60300988f  essential-mata.json
+61d4a20427a264df1d98248fa0397eea8bf5d2232e654dc541b75cf2969122adff27ddce07259d6c21e5e0a2c3cd8c89bda38a0d43907b1f8837211ae3c7a774  phosh-notch.conf
+518d9cf7d8c8037e9fa9dcb625bef0e641ec054b7f2114b8568ed0439e262a7c7486f456bfc3bbe32835f50ef3815b22915280b56578eed6bf747878488f9ccf  Essential-PH1.conf
+dc108a62758e9ba3a02c0b1ee047ba29960a9e6db36173200e628906c2208dda518e53462eec2b34e49cc46a9fb931868edc1d43ba89b32973ae327c78d20a8d  Essential-PH1-HiFi.conf
+8972fb04f80dbf07c1cf62b1a55ff171fa83c8f1af0e238b1ba26e25a89f51ec89364188305cb2feb5e040e1de63d93ef5ca76a28a955078d5895320a4fc6722  mata-qmi-uim-fix.c
+4400b9cdb0a8d1998dc7e4606f7da3dbe892b40df47c20c233604768ce73230423ce2b34c7f30f9d84ca8b4a89f87433428345f16b3de1290a5f9e5ff453eb38  mata-uim.conf
+"

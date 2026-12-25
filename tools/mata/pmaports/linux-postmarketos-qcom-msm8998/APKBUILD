@@ -1,0 +1,105 @@
+# Stable Linux 6.12 LTS kernel with patches for Qualcomm MSM8998 (Essential PH-1)
+maintainer=""
+_flavor="postmarketos-qcom-msm8998"
+pkgname=linux-$_flavor
+pkgver=6.12.123
+pkgrel=18
+pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
+arch="aarch64"
+_carch="arm64"
+_config="config-$_flavor.$arch"
+url="https://kernel.org"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+"
+makedepends="
+	bash
+	bison
+	findutils
+	flex
+	linux-headers
+	openssl-dev
+	perl
+	postmarketos-installkernel
+	python3
+	xz
+"
+
+source="
+	https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$pkgver.tar.xz
+	$_config
+	0001-mata-bring-up-1440x2560-60Hz-DSC-display-WLED-TFA989.patch
+	0002-mata-enable-SLPI-remoteproc-FastRPC-VMID_SSC_Q6-38-f.patch
+	0003-mata-enable-Adreno-540-GPU-PM8005-S1-VDD_GFX-NT35597.patch
+	0004-mata-fix-UFS-vdd-hba-devfreq-resets-keep-1440x2560-D.patch
+	0005-mata-port-qcom_fg-battery-fuel-gauge-DPU-64px-offset.patch
+	0006-mata-port-MSM8998-CPR3-qcom-cpufreq-hw-8998-OSM-CPU-.patch
+	0007-mata-enable-ADSP-IPA-WFI-only-cpuidle-and-WCN3990-PM.patch
+	0008-mata-wire-ADSP-APR-audio-q6afe-q6asm-q6adm-and-TFA98.patch
+	0009-remoteproc-qcom_q6v5-fall-back-to-private-SMEM-parti.patch
+	0010-mata-enable-PMI8998-LPG-top-bezel-RGB-notification-L.patch
+	0011-mata-assign-essential_nv-0xa0000000-to-VMID_MSS_MSA-.patch
+	0012-net-ipa-v3.1-fix-filter-table-zero-rule-init-ep9-fil.patch
+	0013-net-ipa-v3.1-fix-GSI-v1.x-WRR_WEIGHT-0-starvation-an.patch
+	0014-wifi-ath10k-fix-WCN3990-wlan_process-crash-on-STA-di.patch
+	0015-mata-port-qcom-pmi8998-haptics-driver-and-enable-LRA.patch
+	0016-mata-fix-MSM8998-CPU-DVFS-SAW4-AVS-OSM-200MHz-clk-SE.patch
+	0017-mata-add-MSM8998-MPM-wakeup-PSCI-OSI-CPU-cluster-dom.patch
+"
+builddir="$srcdir/linux-$pkgver"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/$_config" .config
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" CC="${CC:-gcc}" \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1))-$_flavor"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+
+	install -Dm644 "$builddir"/arch/"$_carch"/boot/Image.gz \
+		"$pkgdir"/boot/vmlinuz
+
+	make modules_install dtbs_install \
+		ARCH="$_carch" \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs-tmp
+
+	mkdir -p "$pkgdir"/boot/dtbs/qcom
+	cp -r "$pkgdir"/boot/dtbs-tmp/qcom/msm8998* "$pkgdir"/boot/dtbs/qcom
+	rm -rf "$pkgdir"/boot/dtbs-tmp
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+
+	install -Dm644 "$builddir"/include/config/kernel.release \
+		-t "$pkgdir"/usr/share/kernel/"$_flavor"/
+}
+
+sha512sums="
+11016f5194581ccec445633f4911e58db626170cc691bae992cb5e8a4b88b425c2627f289bd3ff9744870ba42270df7ed650d08a7cbb9afb4fc81445e7682762  linux-6.12.123.tar.xz
+821571483ce383a86b0d4c797f0c6176d2c99ca9acdc405f83128e71b9ec08ef1eb575e26e816e02f0d6e299f360f78c8eb60585654eb328f869beb256fb8c2e  config-postmarketos-qcom-msm8998.aarch64
+314027a46057480a9af82e964552f15d63eb9232adf2f9fa3096ebae0eb02b8f41de5669eb803618290e8ea974fe2b122869c90ad40462eda72c1d6b21a9be6e  0001-mata-bring-up-1440x2560-60Hz-DSC-display-WLED-TFA989.patch
+1b8ff215519f3b87c647d7e8f4f76d6d76d043a729aed3511613c0194dcb34f6a867d7938ba29b569e616b5196b7c39fd57f7feff25d5ae03d9851d51c5ffe67  0002-mata-enable-SLPI-remoteproc-FastRPC-VMID_SSC_Q6-38-f.patch
+2c6dab146d9b9b707d215da05762fe7c3e83aa4dc506dd96738af91786cbe63080145b1380a4e1440856685f06b2716da58a519de3d2026f572f7770b6494eb7  0003-mata-enable-Adreno-540-GPU-PM8005-S1-VDD_GFX-NT35597.patch
+f471f8eb0fd2253a82e00254094097e4985f617825e94b1fe15bbab6ea8752ce6d82b1fdeba2eb0390871801c4bd12a277cb2bc301772b039fde593be1e354d6  0004-mata-fix-UFS-vdd-hba-devfreq-resets-keep-1440x2560-D.patch
+b5ac7e8a2f87617add5d4460df6c148d7050073a28d2484a3769b1c200894ae70895690abefc8236af0aae89a32ca85048492d1bd349cc4d980f7c13a5354728  0005-mata-port-qcom_fg-battery-fuel-gauge-DPU-64px-offset.patch
+d33bb7ad4fb8c4e5aaf07d331c658ac6ab1833058f42e14d7f259d49b9e36a6455a58eeb1b3fdafe51ba6a8131478f4f1a7a88a97569b6f06120ea13f5c37dc5  0006-mata-port-MSM8998-CPR3-qcom-cpufreq-hw-8998-OSM-CPU-.patch
+dc0e3d21e9c7ed362d5590b11cd2a5a086bf02163baba39592673f9629ce007f5ba3352eb540da377775d8be7dca46753421a3053c1bca731eebb8c9647f5b18  0007-mata-enable-ADSP-IPA-WFI-only-cpuidle-and-WCN3990-PM.patch
+5368507151597747d4fd794220994b11b853428c624f1d1e9bb1bbb8d58c3d0d585d4a9727156a06ace592ecb0235531bfe9e6541581cec1d319bed3dfa0a1fd  0008-mata-wire-ADSP-APR-audio-q6afe-q6asm-q6adm-and-TFA98.patch
+bd4db9f04eba3e57d1eca5a4540cb34ac661d8265269f64357faacb032943495ecbe50bf6ffaedffbaf68aea497f1a426ba5958cad0b952ac6fbe1bc75b319ce  0009-remoteproc-qcom_q6v5-fall-back-to-private-SMEM-parti.patch
+f6bc177679ff60860088419f05953723902d0bf7b7cba5eca5f7ca68788aaf9e698bcffc59e73b434257d7f7e3c4c050a18e514adb5a8b1aa4fe7d0eaf23780e  0010-mata-enable-PMI8998-LPG-top-bezel-RGB-notification-L.patch
+c5f9c377880ae48ce85e860ab7d14e9580d93e6a36e0451edb13b75227c74300985d75de1756d8d3351da6440bc4e1bc0a330b5f30ed5cf7193eb24eea92f123  0011-mata-assign-essential_nv-0xa0000000-to-VMID_MSS_MSA-.patch
+c5ba4195f888b01bfd50437f504e756ffdffdeeaec45321dad08662364ccf85aa094e74b7ef4f83bc09bb36f963528061dd3951738c1a48db8f5f92475a14266  0012-net-ipa-v3.1-fix-filter-table-zero-rule-init-ep9-fil.patch
+9c911c258a1bcb99a03ae5ea5d38a51c91d86bc3d90069cd9577eadba6c43ee523ce0a429e808fc1439eea17de319b7d7c430a843ab1492d3772cee116309b2d  0013-net-ipa-v3.1-fix-GSI-v1.x-WRR_WEIGHT-0-starvation-an.patch
+3454c92959f1f639e0db5f36c9d9707fa4004848468c95b36dfc742af97a68a94caa8c7c807692a56b239418468205fe7aedae4782d4ed73b68ef15011c97fd8  0014-wifi-ath10k-fix-WCN3990-wlan_process-crash-on-STA-di.patch
+2947bfd89b8c8055b3257b44bcf7f4537ec69d4db0ccfa890f98fcae9b21c939d5414647780cea0fc9e455ceefe27041b044a0e570ca64495a27021894a20126  0015-mata-port-qcom-pmi8998-haptics-driver-and-enable-LRA.patch
+1562b244c9fb2124d460b77d8c2c34aa410742e429156c5b2e35583d0ef45293f01d9f50d7f51af88405c9ac692dfdf4d7f054c82c88f1d06bf299a6fc6565b4  0016-mata-fix-MSM8998-CPU-DVFS-SAW4-AVS-OSM-200MHz-clk-SE.patch
+3d9dd82e7129a07e67c82f325331a2cada022ee77f20cdcc6275ec5d58c60216e859c9cc3d48f361fb99055419fc98e9bff423b53d09a43f5d462f1f79230c32  0017-mata-add-MSM8998-MPM-wakeup-PSCI-OSI-CPU-cluster-dom.patch
+"

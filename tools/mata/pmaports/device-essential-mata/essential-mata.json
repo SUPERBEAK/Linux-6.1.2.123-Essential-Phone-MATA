@@ -1,0 +1,14 @@
+{
+  "name": "Essential Phone PH-1",
+  "x-res": 1312,
+  "y-res": 2560,
+  "width": 66,
+  "height": 129,
+  "corner-radii": [90, 90, 90, 90],
+  "cutouts": [
+    {
+      "name": "notch",
+      "path": "M 566,0 L 566,150 L 746,150 L 746,0 Z"
+    }
+  ]
+}

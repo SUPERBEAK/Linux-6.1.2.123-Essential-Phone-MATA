@@ -1,0 +1,11 @@
+[Unit]
+Description=Essential PH-1 runtime tweaks (UFS PM/clkgate/clkscale, CPU governor)
+After=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "U=/sys/devices/platform/soc@0/1da4000.ufshc; echo on > $$U/power/control 2>/dev/null || true; echo 0 > $$U/auto_hibern8 2>/dev/null || true; echo 0 > $$U/clkgate_enable 2>/dev/null || true; echo 0 > $$U/clkscale_enable 2>/dev/null || true; for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo schedutil > $$g 2>/dev/null || true; done"
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

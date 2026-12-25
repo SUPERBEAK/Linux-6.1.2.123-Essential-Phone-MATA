@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+
+name="mata-touchd"
+description="Essential Phone PH-1 QTC800S SLPI FastRPC touchscreen daemon"
+command="/usr/bin/mata-touchd"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+export ADSP_LIBRARY_PATH="/lib/firmware/qcom/msm8998/essential/mata"
+
+depend() {
+	need localmount
+	before display-manager phosh tinydm weston
+}
+
+start_pre() {
+	for mod in qrtr qrtr_smd smp2p fastrpc qcom_q6v5_pas evdev uinput; do
+		modprobe "$mod" 2>/dev/null || true
+	done
+	# Wait up to 5s for /dev/fastrpc-sdsp
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		[ -c /dev/fastrpc-sdsp ] && break
+		sleep 0.5
+	done
+}
