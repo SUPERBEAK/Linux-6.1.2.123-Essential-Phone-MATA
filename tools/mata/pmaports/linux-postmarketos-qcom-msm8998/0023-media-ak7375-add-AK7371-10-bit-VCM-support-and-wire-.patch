@@ -1,0 +1,129 @@
+From d81775905323503fb0995b249ef8c16424a2588b Mon Sep 17 00:00:00 2001
+From: SUPERBEAK <superbeak@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 18:56:06 -0500
+Subject: [PATCH] media: ak7375: add AK7371 10-bit VCM support and wire
+ Essential PH-1 rear focus actuators
+
+---
+ .../boot/dts/qcom/msm8998-essential-mata.dts  | 36 +++++++++++++++++++
+ drivers/media/i2c/ak7375.c                    | 15 ++++++++
+ 2 files changed, 51 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts b/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
+index aefa8af70..57aa9ed68 100644
+--- a/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
++++ b/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
+@@ -656,6 +656,16 @@ cam0_vdig_reg: cam0-vdig-regulator {
+ 		enable-active-high;
+ 	};
+ 
++	cam0_vaf_reg: cam0-vaf-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam0_vaf";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		vin-supply = <&vreg_bob>;
++		gpio = <&tlmm 28 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
+ 	cam1_vana_reg: cam1-vana-regulator {
+ 		compatible = "regulator-fixed";
+ 		regulator-name = "cam1_vana";
+@@ -676,6 +686,16 @@ cam1_vdig_reg: cam1-vdig-regulator {
+ 		enable-active-high;
+ 	};
+ 
++	cam1_vaf_reg: cam1-vaf-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam1_vaf";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		vin-supply = <&vreg_bob>;
++		gpio = <&tlmm 30 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
+ 	cam2_vio_reg: cam2-vio-regulator {
+ 		compatible = "regulator-fixed";
+ 		regulator-name = "cam2_vio";
+@@ -737,6 +757,13 @@ &cci {
+ };
+ 
+ &cci_i2c0 {
++	rear_rgb_vcm: actuator@c {
++		compatible = "asahi-kasei,ak7371";
++		reg = <0x0c>;
++		vdd-supply = <&cam0_vaf_reg>;
++		vio-supply = <&cam0_vio_reg>;
++	};
++
+ 	rear_rgb_cam: camera@1a {
+ 		compatible = "sony,imx258";
+ 		reg = <0x1a>;
+@@ -752,6 +779,7 @@ rear_rgb_cam: camera@1a {
+ 		vana-supply = <&cam0_vana_reg>;
+ 		vdig-supply = <&cam0_vdig_reg>;
+ 		vif-supply = <&cam0_vio_reg>;
++		lens-focus = <&rear_rgb_vcm>;
+ 
+ 		orientation = <1>;
+ 		rotation = <90>;
+@@ -767,6 +795,13 @@ rear_rgb_ep: endpoint {
+ };
+ 
+ &cci_i2c1 {
++	rear_mono_vcm: actuator@f {
++		compatible = "asahi-kasei,ak7371";
++		reg = <0x0f>;
++		vdd-supply = <&cam1_vaf_reg>;
++		vio-supply = <&vreg_lvs1a_1p8>;
++	};
++
+ 	rear_mono_cam: camera@10 {
+ 		compatible = "sony,imx258";
+ 		reg = <0x10>;
+@@ -782,6 +817,7 @@ rear_mono_cam: camera@10 {
+ 		vana-supply = <&cam1_vana_reg>;
+ 		vdig-supply = <&cam1_vdig_reg>;
+ 		vif-supply = <&vreg_lvs1a_1p8>;
++		lens-focus = <&rear_mono_vcm>;
+ 
+ 		orientation = <1>;
+ 		rotation = <90>;
+diff --git a/drivers/media/i2c/ak7375.c b/drivers/media/i2c/ak7375.c
+index 9a2432cea..ee12880fa 100644
+--- a/drivers/media/i2c/ak7375.c
++++ b/drivers/media/i2c/ak7375.c
+@@ -51,6 +51,20 @@ static const struct ak73xx_chipdef ak7345_cdef = {
+ 	.power_delay_us	= 20000,
+ };
+ 
++static const struct ak73xx_chipdef ak7371_cdef = {
++	.reg_position	= 0x0,
++	.reg_cont	= 0x2,
++	.shift_pos	= 6,	/* 10 bits position values, need to << 6 */
++	.mode_active	= 0x0,
++	.mode_standby	= 0x40,
++	.has_standby	= true,
++	.focus_pos_max	= 1023,
++	.focus_steps	= 1,
++	.ctrl_steps	= 16,
++	.ctrl_delay_us	= 1000,
++	.power_delay_us	= 15000,
++};
++
+ static const struct ak73xx_chipdef ak7375_cdef = {
+ 	.reg_position	= 0x0,
+ 	.reg_cont	= 0x2,
+@@ -330,6 +344,7 @@ static int __maybe_unused ak7375_vcm_resume(struct device *dev)
+ 
+ static const struct of_device_id ak7375_of_table[] = {
+ 	{ .compatible = "asahi-kasei,ak7345", .data = &ak7345_cdef, },
++	{ .compatible = "asahi-kasei,ak7371", .data = &ak7371_cdef, },
+ 	{ .compatible = "asahi-kasei,ak7375", .data = &ak7375_cdef, },
+ 	{ /* sentinel */ }
+ };
+-- 
+2.53.0
+

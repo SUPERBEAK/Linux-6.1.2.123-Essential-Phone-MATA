@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=23
+pkgrel=24
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -51,6 +51,7 @@ source="
 	0020-media-qcom-camss-add-MSM8998-CAMSS-CCI-and-Essential.patch
 	0021-media-i2c-add-Sony-IMX268-8MP-front-camera-driver-an.patch
 	0022-cpuidle-psci-add-s2idle-only-E3-0x42000343-system-do.patch
+	0023-media-ak7375-add-AK7371-10-bit-VCM-support-and-wire-.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -89,7 +90,7 @@ package() {
 
 sha512sums="
 11016f5194581ccec445633f4911e58db626170cc691bae992cb5e8a4b88b425c2627f289bd3ff9744870ba42270df7ed650d08a7cbb9afb4fc81445e7682762  linux-6.12.123.tar.xz
-1b1ce8673e11a30fb84828c09de80694d4422bebf73d2eca9c934fc88d0d68da56c1e95011f404d8024c33a2852f6d57b9bfde564a7b8af3889caea843b5703b  config-postmarketos-qcom-msm8998.aarch64
+4f76e3edd4d180b3b73c3a9bf4cdfbb342db1c01c33f0540929e0cfa4fc5cb7ef7b64857f5ab18532780d7d835da85c0123a0402c963edf17aaddbc121ad2ad2  config-postmarketos-qcom-msm8998.aarch64
 314027a46057480a9af82e964552f15d63eb9232adf2f9fa3096ebae0eb02b8f41de5669eb803618290e8ea974fe2b122869c90ad40462eda72c1d6b21a9be6e  0001-mata-bring-up-1440x2560-60Hz-DSC-display-WLED-TFA989.patch
 1b8ff215519f3b87c647d7e8f4f76d6d76d043a729aed3511613c0194dcb34f6a867d7938ba29b569e616b5196b7c39fd57f7feff25d5ae03d9851d51c5ffe67  0002-mata-enable-SLPI-remoteproc-FastRPC-VMID_SSC_Q6-38-f.patch
 2c6dab146d9b9b707d215da05762fe7c3e83aa4dc506dd96738af91786cbe63080145b1380a4e1440856685f06b2716da58a519de3d2026f572f7770b6494eb7  0003-mata-enable-Adreno-540-GPU-PM8005-S1-VDD_GFX-NT35597.patch
@@ -112,4 +113,5 @@ c5ba4195f888b01bfd50437f504e756ffdffdeeaec45321dad08662364ccf85aa094e74b7ef4f83b
 9fa5b0adc54c2f2cb6894b08756d0cd082080141f3879e4b89176a4dfca766bbc18a8979c426c817ac3dd7774095e2a99354bcd0dc64a2bdd652dded979e89b1  0020-media-qcom-camss-add-MSM8998-CAMSS-CCI-and-Essential.patch
 41ebb7b9a6231ea2b391c5fda803edce27ca6a6b27b8f50b7fb79b0dd5563506ec3f8d6c40e55e8e8edbf007bc00f26100f06afd2f090f3c0bbb47ba7942408d  0021-media-i2c-add-Sony-IMX268-8MP-front-camera-driver-an.patch
 f695d8775c73b31a6cb3cf4f46d5c7dcf1e09e4de5bbe3692d50944c5baed89377aaf2d74a11a7ab1935f0de99cc586ff6909225bf8122cb4079e331b879b5d0  0022-cpuidle-psci-add-s2idle-only-E3-0x42000343-system-do.patch
+ba4a7a456b484f483997fa8f7445088651e5f98566e8bbe1b6ee2d6603bb704588d2fe50be6f37b430315d1cc49832eeb1b7c752d8c331e3b67ac2261a4bd560  0023-media-ak7375-add-AK7371-10-bit-VCM-support-and-wire-.patch
 "

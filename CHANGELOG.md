@@ -4,6 +4,11 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `6.12.123-r24` — Rear Camera VCM Lens Actuators (`Asahi Kasei AK7371`) (2026-12-25)
+- **Added `AK7371` 10-bit VCM support in `drivers/media/i2c/ak7375.c`** (Patch `0023`, `CONFIG_VIDEO_AK7375=m`):
+  - Wired both rear VCM actuators in `msm8998-essential-mata.dts`: `rear_rgb_vcm` (`0-000c`, `cam0_vaf_reg` GPIO 28, `cam0_vio_reg`) and `rear_mono_vcm` (`1-000f`, `cam1_vaf_reg` GPIO 30, `vreg_lvs1a_1p8`), linked via `lens-focus` phandles to both rear `imx258` cameras.
+  - Verified live `V4L2_CID_FOCUS_ABSOLUTE` (`0..1023`) movement and readback on both `/dev/v4l-subdev18` (`ak7375 0-000c`) and `/dev/v4l-subdev20` (`ak7375 1-000f`).
+
 ## `device-essential-mata 12-r1` — SLPI Sensors & `mata-sensord` (`net.hadess.SensorProxy`) (2026-12-25)
 - **Added open-source C sensor daemon [`mata-sensord.c`](tools/mata/mata-sensord.c)** + `mata-sensord.service`:
   - Extracts factory `/persist/sensors/sns.reg` **read-only** (`MS_RDONLY`) to `/var/lib/mata-sensord/sns.reg` on first boot (zero proprietary calibration blobs in git).
