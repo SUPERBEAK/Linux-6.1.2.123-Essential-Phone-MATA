@@ -1,0 +1,924 @@
+From 9bfaa651efbcf1b1c35116f61dc727ba26ea74a4 Mon Sep 17 00:00:00 2001
+From: SUPERBEAK <superbeak@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 16:13:04 -0500
+Subject: [PATCH] media: qcom: camss: add MSM8998 CAMSS, CCI, and Essential
+ PH-1 dual IMX258 cameras
+
+- Add qcom,msm8998-camss support (3x CSIPHY v5.01 Gen2, 4x CSID 4.7, ISPIF v3.0, 2x VFE 4.8)
+- Fix camss->ispif allocation to check camss->res->ispif_res instead of only 8x16/8x96
+- Fix missing .mnd_width = 8 on mclk0..3_clk_src and 24 MHz MCLK entry in mmcc-msm8998.c
+- Add optional reset-gpios (XCLR) handling to imx258 sensor driver
+- Wire CCI I2C, CAMSS, MMSS SMMU SIDs (0xc00..0xc03), and Essential PH-1 dual rear 13MP IMX258 sensors (RGB + Mono) in DT
+- Enable CONFIG_I2C_QCOM_CCI=y, CONFIG_VIDEO_IMX258=m, and CONFIG_UDMABUF=y for libcamera GPU-accelerated SoftISP
+---
+ .../boot/dts/qcom/msm8998-essential-mata.dts  | 140 ++++++++++
+ arch/arm64/boot/dts/qcom/msm8998.dtsi         | 213 +++++++++++++++
+ arch/arm64/configs/mata_6.12.config           |   8 +-
+ drivers/clk/qcom/mmcc-msm8998.c               |   6 +-
+ drivers/media/i2c/imx258.c                    |  21 +-
+ .../qcom/camss/camss-csiphy-3ph-1-0.c         |   2 +
+ .../media/platform/qcom/camss/camss-csiphy.c  |   3 +-
+ .../media/platform/qcom/camss/camss-ispif.c   |  15 +-
+ drivers/media/platform/qcom/camss/camss-vfe.c |   1 +
+ drivers/media/platform/qcom/camss/camss.c     | 257 +++++++++++++++++-
+ drivers/media/platform/qcom/camss/camss.h     |   1 +
+ 11 files changed, 654 insertions(+), 13 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts b/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
+index 3f54bdc66..c197550fa 100644
+--- a/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
++++ b/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
+@@ -619,4 +619,144 @@ codec {
+ 			};
+ 		};
+ 	};
++
++	cam0_vio_reg: cam0-vio-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam0_vio";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		vin-supply = <&vreg_s4a_1p8>;
++		gpio = <&tlmm 63 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
++	cam0_vana_reg: cam0-vana-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam0_vana";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		vin-supply = <&vreg_bob>;
++		gpio = <&tlmm 36 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
++	cam0_vdig_reg: cam0-vdig-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam0_vdig";
++		regulator-min-microvolt = <1200000>;
++		regulator-max-microvolt = <1200000>;
++		vin-supply = <&vreg_s3a_1p35>;
++		gpio = <&tlmm 39 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
++	cam1_vana_reg: cam1-vana-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam1_vana";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		vin-supply = <&vreg_bob>;
++		gpio = <&tlmm 31 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
++	cam1_vdig_reg: cam1-vdig-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "cam1_vdig";
++		regulator-min-microvolt = <1200000>;
++		regulator-max-microvolt = <1200000>;
++		vin-supply = <&vreg_s3a_1p35>;
++		gpio = <&tlmm 90 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++};
++
++&camss {
++	status = "okay";
++	vdda-supply = <&vreg_l2a_1p2>;
++	vdd_sec-supply = <&vreg_l1a_0p875>;
++
++	ports {
++		port@0 {
++			reg = <0>;
++
++			csiphy0_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&rear_rgb_ep>;
++			};
++		};
++
++		port@1 {
++			reg = <1>;
++
++			csiphy1_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&rear_mono_ep>;
++			};
++		};
++	};
++};
++
++&cci {
++	status = "okay";
++};
++
++&cci_i2c0 {
++	rear_rgb_cam: camera@1a {
++		compatible = "sony,imx258";
++		reg = <0x1a>;
++
++		clocks = <&mmcc CAMSS_MCLK1_CLK>;
++		assigned-clocks = <&mmcc CAMSS_MCLK1_CLK>;
++		assigned-clock-rates = <24000000>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_mclk1_default>;
++
++		reset-gpios = <&tlmm 29 GPIO_ACTIVE_LOW>;
++		vana-supply = <&cam0_vana_reg>;
++		vdig-supply = <&cam0_vdig_reg>;
++		vif-supply = <&cam0_vio_reg>;
++
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			rear_rgb_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <636000000 321000000>;
++				remote-endpoint = <&csiphy0_ep>;
++			};
++		};
++	};
++};
++
++&cci_i2c1 {
++	rear_mono_cam: camera@10 {
++		compatible = "sony,imx258";
++		reg = <0x10>;
++
++		clocks = <&mmcc CAMSS_MCLK2_CLK>;
++		assigned-clocks = <&mmcc CAMSS_MCLK2_CLK>;
++		assigned-clock-rates = <24000000>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_mclk2_default>;
++
++		reset-gpios = <&tlmm 8 GPIO_ACTIVE_LOW>;
++		vana-supply = <&cam1_vana_reg>;
++		vdig-supply = <&cam1_vdig_reg>;
++		vif-supply = <&vreg_lvs1a_1p8>;
++
++		orientation = <1>;
++		rotation = <90>;
++
++		port {
++			rear_mono_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <636000000 321000000>;
++				remote-endpoint = <&csiphy1_ep>;
++			};
++		};
++	};
+ };
+diff --git a/arch/arm64/boot/dts/qcom/msm8998.dtsi b/arch/arm64/boot/dts/qcom/msm8998.dtsi
+index 90fddec24..92b2857be 100644
+--- a/arch/arm64/boot/dts/qcom/msm8998.dtsi
++++ b/arch/arm64/boot/dts/qcom/msm8998.dtsi
+@@ -1819,6 +1819,41 @@ tlmm: pinctrl@3400000 {
+ 			interrupt-controller;
+ 			#interrupt-cells = <2>;
+ 
++			cci0_default: cci0-default-state {
++				pins = "gpio17", "gpio18";
++				function = "cci_i2c";
++				drive-strength = <2>;
++				bias-pull-up;
++			};
++
++			cci1_default: cci1-default-state {
++				pins = "gpio19", "gpio20";
++				function = "cci_i2c";
++				drive-strength = <2>;
++				bias-pull-up;
++			};
++
++			cam_mclk0_default: cam-mclk0-default-state {
++				pins = "gpio13";
++				function = "cam_mclk";
++				drive-strength = <2>;
++				bias-disable;
++			};
++
++			cam_mclk1_default: cam-mclk1-default-state {
++				pins = "gpio14";
++				function = "cam_mclk";
++				drive-strength = <2>;
++				bias-disable;
++			};
++
++			cam_mclk2_default: cam-mclk2-default-state {
++				pins = "gpio15";
++				function = "cam_mclk";
++				drive-strength = <2>;
++				bias-disable;
++			};
++
+ 			sdc2_on: sdc2-on-state {
+ 				clk-pins {
+ 					pins = "sdc2_clk";
+@@ -3769,6 +3804,184 @@ mdss_dsi1_phy: phy@c996400 {
+ 			};
+ 		};
+ 
++		camss: camss@ca34000 {
++			compatible = "qcom,msm8998-camss";
++			reg = <0x0ca34000 0x1000>,
++			      <0x0ca35000 0x1000>,
++			      <0x0ca36000 0x1000>,
++			      <0x0ca30000 0x400>,
++			      <0x0ca30400 0x400>,
++			      <0x0ca30800 0x400>,
++			      <0x0ca30c00 0x400>,
++			      <0x0ca31000 0xc00>,
++			      <0x0ca00020 0x4>,
++			      <0x0ca10000 0x4000>,
++			      <0x0ca14000 0x4000>;
++			reg-names = "csiphy0",
++				    "csiphy1",
++				    "csiphy2",
++				    "csid0",
++				    "csid1",
++				    "csid2",
++				    "csid3",
++				    "ispif",
++				    "csi_clk_mux",
++				    "vfe0",
++				    "vfe1";
++			interrupts = <GIC_SPI 78 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 79 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 80 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 296 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 297 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 298 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 299 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 309 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 314 IRQ_TYPE_EDGE_RISING>,
++				     <GIC_SPI 315 IRQ_TYPE_EDGE_RISING>;
++			interrupt-names = "csiphy0",
++					  "csiphy1",
++					  "csiphy2",
++					  "csid0",
++					  "csid1",
++					  "csid2",
++					  "csid3",
++					  "ispif",
++					  "vfe0",
++					  "vfe1";
++			power-domains = <&mmcc CAMSS_VFE0_GDSC>,
++					<&mmcc CAMSS_VFE1_GDSC>,
++					<&mmcc CAMSS_TOP_GDSC>;
++			power-domain-names = "vfe0", "vfe1", "top";
++			clocks = <&mmcc MNOC_AHB_CLK>,
++				 <&mmcc CAMSS_TOP_AHB_CLK>,
++				 <&mmcc CAMSS_ISPIF_AHB_CLK>,
++				 <&mmcc CAMSS_AHB_CLK>,
++				 <&mmcc CAMSS_CSI0PHYTIMER_CLK>,
++				 <&mmcc CAMSS_CSI1PHYTIMER_CLK>,
++				 <&mmcc CAMSS_CSI2PHYTIMER_CLK>,
++				 <&mmcc CAMSS_CSIPHY0_CLK>,
++				 <&mmcc CAMSS_CSIPHY1_CLK>,
++				 <&mmcc CAMSS_CSIPHY2_CLK>,
++				 <&mmcc CAMSS_CSI0_AHB_CLK>,
++				 <&mmcc CAMSS_CSI0_CLK>,
++				 <&mmcc CAMSS_CSI0PIX_CLK>,
++				 <&mmcc CAMSS_CSI0RDI_CLK>,
++				 <&mmcc CAMSS_CPHY_CSID0_CLK>,
++				 <&mmcc CAMSS_CSI1_AHB_CLK>,
++				 <&mmcc CAMSS_CSI1_CLK>,
++				 <&mmcc CAMSS_CSI1PIX_CLK>,
++				 <&mmcc CAMSS_CSI1RDI_CLK>,
++				 <&mmcc CAMSS_CPHY_CSID1_CLK>,
++				 <&mmcc CAMSS_CSI2_AHB_CLK>,
++				 <&mmcc CAMSS_CSI2_CLK>,
++				 <&mmcc CAMSS_CSI2PIX_CLK>,
++				 <&mmcc CAMSS_CSI2RDI_CLK>,
++				 <&mmcc CAMSS_CPHY_CSID2_CLK>,
++				 <&mmcc CAMSS_CSI3_AHB_CLK>,
++				 <&mmcc CAMSS_CSI3_CLK>,
++				 <&mmcc CAMSS_CSI3PIX_CLK>,
++				 <&mmcc CAMSS_CSI3RDI_CLK>,
++				 <&mmcc CAMSS_CPHY_CSID3_CLK>,
++				 <&mmcc CAMSS_VFE0_CLK>,
++				 <&mmcc CAMSS_CSI_VFE0_CLK>,
++				 <&mmcc CAMSS_VFE0_AHB_CLK>,
++				 <&mmcc CAMSS_VFE0_STREAM_CLK>,
++				 <&mmcc CAMSS_VFE1_CLK>,
++				 <&mmcc CAMSS_CSI_VFE1_CLK>,
++				 <&mmcc CAMSS_VFE1_AHB_CLK>,
++				 <&mmcc CAMSS_VFE1_STREAM_CLK>,
++				 <&mmcc CAMSS_VFE_VBIF_AHB_CLK>,
++				 <&mmcc CAMSS_VFE_VBIF_AXI_CLK>;
++			clock-names = "mnoc_ahb",
++				      "top_ahb",
++				      "ispif_ahb",
++				      "ahb",
++				      "csiphy0_timer",
++				      "csiphy1_timer",
++				      "csiphy2_timer",
++				      "csiphy0",
++				      "csiphy1",
++				      "csiphy2",
++				      "csi0_ahb",
++				      "csi0",
++				      "csi0_pix",
++				      "csi0_rdi",
++				      "cphy_csid0",
++				      "csi1_ahb",
++				      "csi1",
++				      "csi1_pix",
++				      "csi1_rdi",
++				      "cphy_csid1",
++				      "csi2_ahb",
++				      "csi2",
++				      "csi2_pix",
++				      "csi2_rdi",
++				      "cphy_csid2",
++				      "csi3_ahb",
++				      "csi3",
++				      "csi3_pix",
++				      "csi3_rdi",
++				      "cphy_csid3",
++				      "vfe0",
++				      "csi_vfe0",
++				      "vfe0_ahb",
++				      "vfe0_stream",
++				      "vfe1",
++				      "csi_vfe1",
++				      "vfe1_ahb",
++				      "vfe1_stream",
++				      "vfe_vbif_ahb",
++				      "vfe_vbif_axi";
++			iommus = <&mmss_smmu 0xc00>,
++				 <&mmss_smmu 0xc01>,
++				 <&mmss_smmu 0xc02>,
++				 <&mmss_smmu 0xc03>;
++			status = "disabled";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++		};
++
++		cci: cci@ca0c000 {
++			compatible = "qcom,msm8998-cci", "qcom,msm8996-cci";
++			#address-cells = <1>;
++			#size-cells = <0>;
++			reg = <0x0ca0c000 0x4000>;
++			interrupts = <GIC_SPI 295 IRQ_TYPE_EDGE_RISING>;
++			power-domains = <&mmcc CAMSS_TOP_GDSC>;
++			clocks = <&mmcc MNOC_AHB_CLK>,
++				 <&mmcc CAMSS_TOP_AHB_CLK>,
++				 <&mmcc CAMSS_AHB_CLK>,
++				 <&mmcc CAMSS_CCI_AHB_CLK>,
++				 <&mmcc CAMSS_CCI_CLK>;
++			clock-names = "mnoc_ahb",
++				      "camss_top_ahb",
++				      "camss_ahb",
++				      "cci_ahb",
++				      "cci";
++			assigned-clocks = <&mmcc CAMSS_CCI_CLK>;
++			assigned-clock-rates = <37500000>;
++			pinctrl-names = "default";
++			pinctrl-0 = <&cci0_default &cci1_default>;
++			status = "disabled";
++
++			cci_i2c0: i2c-bus@0 {
++				reg = <0>;
++				clock-frequency = <400000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++
++			cci_i2c1: i2c-bus@1 {
++				reg = <1>;
++				clock-frequency = <400000>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++			};
++		};
++
+ 		venus: video-codec@cc00000 {
+ 			compatible = "qcom,msm8998-venus";
+ 			reg = <0x0cc00000 0xff000>;
+diff --git a/drivers/clk/qcom/mmcc-msm8998.c b/drivers/clk/qcom/mmcc-msm8998.c
+index 5738445a8..231f67aed 100644
+--- a/drivers/clk/qcom/mmcc-msm8998.c
++++ b/drivers/clk/qcom/mmcc-msm8998.c
+@@ -880,7 +880,7 @@ static const struct freq_tbl ftbl_mclk_clk_src[] = {
+ 	F(9600000, P_XO, 2, 0, 0),
+ 	F(16666667, P_GPLL0_DIV, 2, 1, 9),
+ 	F(19200000, P_XO, 1, 0, 0),
+-	F(24000000, P_GPLL0_DIV, 1, 2, 25),
++	F(24000000, P_GPLL0, 1, 1, 25),
+ 	F(33333333, P_GPLL0_DIV, 1, 2, 9),
+ 	F(48000000, P_GPLL0, 1, 2, 25),
+ 	F(66666667, P_GPLL0, 1, 2, 9),
+@@ -889,6 +889,7 @@ static const struct freq_tbl ftbl_mclk_clk_src[] = {
+ 
+ static struct clk_rcg2 mclk0_clk_src = {
+ 	.cmd_rcgr = 0x3360,
++	.mnd_width = 8,
+ 	.hid_width = 5,
+ 	.parent_map = mmss_xo_mmpll4_mmpll7_mmpll10_gpll0_gpll0_div_map,
+ 	.freq_tbl = ftbl_mclk_clk_src,
+@@ -902,6 +903,7 @@ static struct clk_rcg2 mclk0_clk_src = {
+ 
+ static struct clk_rcg2 mclk1_clk_src = {
+ 	.cmd_rcgr = 0x3390,
++	.mnd_width = 8,
+ 	.hid_width = 5,
+ 	.parent_map = mmss_xo_mmpll4_mmpll7_mmpll10_gpll0_gpll0_div_map,
+ 	.freq_tbl = ftbl_mclk_clk_src,
+@@ -915,6 +917,7 @@ static struct clk_rcg2 mclk1_clk_src = {
+ 
+ static struct clk_rcg2 mclk2_clk_src = {
+ 	.cmd_rcgr = 0x33c0,
++	.mnd_width = 8,
+ 	.hid_width = 5,
+ 	.parent_map = mmss_xo_mmpll4_mmpll7_mmpll10_gpll0_gpll0_div_map,
+ 	.freq_tbl = ftbl_mclk_clk_src,
+@@ -928,6 +931,7 @@ static struct clk_rcg2 mclk2_clk_src = {
+ 
+ static struct clk_rcg2 mclk3_clk_src = {
+ 	.cmd_rcgr = 0x33f0,
++	.mnd_width = 8,
+ 	.hid_width = 5,
+ 	.parent_map = mmss_xo_mmpll4_mmpll7_mmpll10_gpll0_gpll0_div_map,
+ 	.freq_tbl = ftbl_mclk_clk_src,
+diff --git a/drivers/media/i2c/imx258.c b/drivers/media/i2c/imx258.c
+index 9e30fce1f..fc6146fd1 100644
+--- a/drivers/media/i2c/imx258.c
++++ b/drivers/media/i2c/imx258.c
+@@ -4,6 +4,7 @@
+ #include <linux/acpi.h>
+ #include <linux/clk.h>
+ #include <linux/delay.h>
++#include <linux/gpio/consumer.h>
+ #include <linux/i2c.h>
+ #include <linux/module.h>
+ #include <linux/pm_runtime.h>
+@@ -677,6 +678,7 @@ struct imx258 {
+ 	struct mutex mutex;
+ 
+ 	struct clk *clk;
++	struct gpio_desc *reset_gpio;
+ 	struct regulator_bulk_data supplies[IMX258_NUM_SUPPLIES];
+ };
+ 
+@@ -1116,9 +1118,15 @@ static int imx258_power_on(struct device *dev)
+ 	if (ret) {
+ 		dev_err(dev, "failed to enable clock\n");
+ 		regulator_bulk_disable(IMX258_NUM_SUPPLIES, imx258->supplies);
++		return ret;
+ 	}
+ 
+-	return ret;
++	if (imx258->reset_gpio) {
++		gpiod_set_value_cansleep(imx258->reset_gpio, 0);
++		usleep_range(2000, 3000);
++	}
++
++	return 0;
+ }
+ 
+ static int imx258_power_off(struct device *dev)
+@@ -1126,6 +1134,9 @@ static int imx258_power_off(struct device *dev)
+ 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
+ 	struct imx258 *imx258 = to_imx258(sd);
+ 
++	if (imx258->reset_gpio)
++		gpiod_set_value_cansleep(imx258->reset_gpio, 1);
++
+ 	clk_disable_unprepare(imx258->clk);
+ 	regulator_bulk_disable(IMX258_NUM_SUPPLIES, imx258->supplies);
+ 
+@@ -1190,6 +1201,8 @@ static int imx258_identify_module(struct imx258 *imx258)
+ 		return -EIO;
+ 	}
+ 
++	dev_info(&client->dev, "identified IMX258 sensor (chip id 0x%04llx)\n", val);
++
+ 	return 0;
+ }
+ 
+@@ -1377,6 +1390,12 @@ static int imx258_probe(struct i2c_client *client)
+ 		return dev_err_probe(&client->dev, ret,
+ 				     "failed to get regulators\n");
+ 
++	imx258->reset_gpio = devm_gpiod_get_optional(&client->dev, "reset",
++						     GPIOD_OUT_HIGH);
++	if (IS_ERR(imx258->reset_gpio))
++		return dev_err_probe(&client->dev, PTR_ERR(imx258->reset_gpio),
++				     "failed to get reset gpio\n");
++
+ 	imx258->clk = devm_clk_get_optional(&client->dev, NULL);
+ 	if (IS_ERR(imx258->clk))
+ 		return dev_err_probe(&client->dev, PTR_ERR(imx258->clk),
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+index df7e93a5a..78516be94 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy-3ph-1-0.c
+@@ -505,6 +505,7 @@ static void csiphy_gen2_config_lanes(struct csiphy_device *csiphy,
+ 	u32 val;
+ 
+ 	switch (csiphy->camss->res->version) {
++	case CAMSS_8998:
+ 	case CAMSS_845:
+ 		r = &lane_regs_sdm845[0][0];
+ 		array_size = ARRAY_SIZE(lane_regs_sdm845[0]);
+@@ -557,6 +558,7 @@ static bool csiphy_is_gen2(u32 version)
+ 	bool ret = false;
+ 
+ 	switch (version) {
++	case CAMSS_8998:
+ 	case CAMSS_845:
+ 	case CAMSS_8250:
+ 	case CAMSS_8280XP:
+diff --git a/drivers/media/platform/qcom/camss/camss-csiphy.c b/drivers/media/platform/qcom/camss/camss-csiphy.c
+index 7444b42cc..db34b237e 100644
+--- a/drivers/media/platform/qcom/camss/camss-csiphy.c
++++ b/drivers/media/platform/qcom/camss/camss-csiphy.c
+@@ -667,7 +667,8 @@ int msm_csiphy_subdev_init(struct camss *camss,
+ 			if (csiphy->rate_set[i])
+ 				break;
+ 
+-			if (camss->res->version == CAMSS_660) {
++			if (camss->res->version == CAMSS_660 ||
++			    camss->res->version == CAMSS_8998) {
+ 				csiphy->rate_set[i] = csiphy_match_clock_name(clock->name,
+ 									      "csi%d_phy", k);
+ 				if (csiphy->rate_set[i])
+diff --git a/drivers/media/platform/qcom/camss/camss-ispif.c b/drivers/media/platform/qcom/camss/camss-ispif.c
+index a12dcc7ff..d519cc2ea 100644
+--- a/drivers/media/platform/qcom/camss/camss-ispif.c
++++ b/drivers/media/platform/qcom/camss/camss-ispif.c
+@@ -830,7 +830,8 @@ static int ispif_set_stream(struct v4l2_subdev *sd, int enable)
+ 		ispif_select_cid(ispif, intf, cid, vfe, 1);
+ 		ispif_config_irq(ispif, intf, vfe, 1);
+ 		if (camss->res->version == CAMSS_8x96 ||
+-		    camss->res->version == CAMSS_660)
++		    camss->res->version == CAMSS_660 ||
++		    camss->res->version == CAMSS_8998)
+ 			ispif_config_pack(ispif,
+ 					  line->fmt[MSM_ISPIF_PAD_SINK].code,
+ 					  intf, cid, vfe, 1);
+@@ -848,7 +849,8 @@ static int ispif_set_stream(struct v4l2_subdev *sd, int enable)
+ 
+ 		mutex_lock(&ispif->config_lock);
+ 		if (camss->res->version == CAMSS_8x96 ||
+-		    camss->res->version == CAMSS_660)
++		    camss->res->version == CAMSS_660 ||
++		    camss->res->version == CAMSS_8998)
+ 			ispif_config_pack(ispif,
+ 					  line->fmt[MSM_ISPIF_PAD_SINK].code,
+ 					  intf, cid, vfe, 0);
+@@ -1111,7 +1113,8 @@ int msm_ispif_subdev_init(struct camss *camss,
+ 	if (camss->res->version == CAMSS_8x16)
+ 		ispif->line_num = 2;
+ 	else if (camss->res->version == CAMSS_8x96 ||
+-		 camss->res->version == CAMSS_660)
++		 camss->res->version == CAMSS_660 ||
++		 camss->res->version == CAMSS_8998)
+ 		ispif->line_num = 4;
+ 	else
+ 		return -EINVAL;
+@@ -1130,7 +1133,8 @@ int msm_ispif_subdev_init(struct camss *camss,
+ 			ispif->line[i].nformats =
+ 					ARRAY_SIZE(ispif_formats_8x16);
+ 		} else if (camss->res->version == CAMSS_8x96 ||
+-			   camss->res->version == CAMSS_660) {
++			   camss->res->version == CAMSS_660 ||
++			   camss->res->version == CAMSS_8998) {
+ 			ispif->line[i].formats = ispif_formats_8x96;
+ 			ispif->line[i].nformats =
+ 					ARRAY_SIZE(ispif_formats_8x96);
+@@ -1162,7 +1166,8 @@ int msm_ispif_subdev_init(struct camss *camss,
+ 		ret = devm_request_irq(dev, ispif->irq, ispif_isr_8x16,
+ 			       IRQF_TRIGGER_RISING, ispif->irq_name, ispif);
+ 	else if (camss->res->version == CAMSS_8x96 ||
+-		 camss->res->version == CAMSS_660)
++		 camss->res->version == CAMSS_660 ||
++		 camss->res->version == CAMSS_8998)
+ 		ret = devm_request_irq(dev, ispif->irq, ispif_isr_8x96,
+ 			       IRQF_TRIGGER_RISING, ispif->irq_name, ispif);
+ 	else
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe.c b/drivers/media/platform/qcom/camss/camss-vfe.c
+index e86e648d8..9b27d3feb 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe.c
+@@ -340,6 +340,7 @@ static u32 vfe_src_pad_code(struct vfe_line *line, u32 sink_code,
+ 		break;
+ 	case CAMSS_8x96:
+ 	case CAMSS_660:
++	case CAMSS_8998:
+ 	case CAMSS_845:
+ 	case CAMSS_8250:
+ 	case CAMSS_8280XP:
+diff --git a/drivers/media/platform/qcom/camss/camss.c b/drivers/media/platform/qcom/camss/camss.c
+index d00475d1b..c6c092dc8 100644
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -584,6 +584,246 @@ static const struct camss_subdev_resources vfe_res_660[] = {
+ 	}
+ };
+ 
++static const struct camss_subdev_resources csiphy_res_8998[] = {
++	/* CSIPHY0 */
++	{
++		.regulators = {},
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "ahb",
++			   "csiphy0_timer", "csiphy0", "csi0", "cphy_csid0" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 200000000, 269333333 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csiphy0" },
++		.interrupt = { "csiphy0" },
++		.csiphy = {
++			.hw_ops = &csiphy_ops_3ph_1_0,
++			.formats = &csiphy_formats_8x96
++		}
++	},
++
++	/* CSIPHY1 */
++	{
++		.regulators = {},
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "ahb",
++			   "csiphy1_timer", "csiphy1", "csi1", "cphy_csid1" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 200000000, 269333333 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csiphy1" },
++		.interrupt = { "csiphy1" },
++		.csiphy = {
++			.hw_ops = &csiphy_ops_3ph_1_0,
++			.formats = &csiphy_formats_8x96
++		}
++	},
++
++	/* CSIPHY2 */
++	{
++		.regulators = {},
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "ahb",
++			   "csiphy2_timer", "csiphy2", "csi2", "cphy_csid2" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 200000000, 269333333 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csiphy2" },
++		.interrupt = { "csiphy2" },
++		.csiphy = {
++			.hw_ops = &csiphy_ops_3ph_1_0,
++			.formats = &csiphy_formats_8x96
++		}
++	}
++};
++
++static const struct camss_subdev_resources csid_res_8998[] = {
++	/* CSID0 */
++	{
++		.regulators = { "vdda", "vdd_sec" },
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "csi0_ahb",
++			   "ahb", "csi0", "csi0_pix", "csi0_rdi",
++			   "cphy_csid0" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000, 576000000 },
++				{ 0 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csid0" },
++		.interrupt = { "csid0" },
++		.csid = {
++			.hw_ops = &csid_ops_4_7,
++			.parent_dev_ops = &vfe_parent_dev_ops,
++			.formats = &csid_formats_4_7
++		}
++	},
++
++	/* CSID1 */
++	{
++		.regulators = { "vdda", "vdd_sec" },
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "csi1_ahb",
++			   "ahb", "csi1", "csi1_pix", "csi1_rdi",
++			   "cphy_csid1" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000, 576000000 },
++				{ 0 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csid1" },
++		.interrupt = { "csid1" },
++		.csid = {
++			.hw_ops = &csid_ops_4_7,
++			.parent_dev_ops = &vfe_parent_dev_ops,
++			.formats = &csid_formats_4_7
++		}
++	},
++
++	/* CSID2 */
++	{
++		.regulators = { "vdda", "vdd_sec" },
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "csi2_ahb",
++			   "ahb", "csi2", "csi2_pix", "csi2_rdi",
++			   "cphy_csid2" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000, 576000000 },
++				{ 0 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csid2" },
++		.interrupt = { "csid2" },
++		.csid = {
++			.hw_ops = &csid_ops_4_7,
++			.parent_dev_ops = &vfe_parent_dev_ops,
++			.formats = &csid_formats_4_7
++		}
++	},
++
++	/* CSID3 */
++	{
++		.regulators = { "vdda", "vdd_sec" },
++		.clock = { "mnoc_ahb", "top_ahb", "ispif_ahb", "csi3_ahb",
++			   "ahb", "csi3", "csi3_pix", "csi3_rdi",
++			   "cphy_csid3" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 164571429, 256000000, 274290000,
++				  300000000, 384000000, 576000000 },
++				{ 0 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "csid3" },
++		.interrupt = { "csid3" },
++		.csid = {
++			.hw_ops = &csid_ops_4_7,
++			.parent_dev_ops = &vfe_parent_dev_ops,
++			.formats = &csid_formats_4_7
++		}
++	}
++};
++
++static const struct camss_subdev_resources ispif_res_8998 = {
++	/* ISPIF */
++	.clock = { "mnoc_ahb", "top_ahb", "ahb", "ispif_ahb",
++		   "csi0", "csi0_pix", "csi0_rdi",
++		   "csi1", "csi1_pix", "csi1_rdi",
++		   "csi2", "csi2_pix", "csi2_rdi",
++		   "csi3", "csi3_pix", "csi3_rdi" },
++	.clock_for_reset = { "vfe0", "csi_vfe0", "vfe1", "csi_vfe1" },
++	.reg = { "ispif", "csi_clk_mux" },
++	.interrupt = { "ispif" },
++};
++
++static const struct camss_subdev_resources vfe_res_8998[] = {
++	/* VFE0 */
++	{
++		.regulators = {},
++		.clock = { "mnoc_ahb", "top_ahb", "ahb", "vfe0",
++			   "csi_vfe0", "vfe_vbif_ahb", "vfe0_ahb",
++			   "vfe_vbif_axi", "vfe0_stream" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 200000000, 300000000, 320000000,
++				  384000000, 404000000, 480000000,
++				  576000000, 600000000 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "vfe0" },
++		.interrupt = { "vfe0" },
++		.vfe = {
++			.line_num = 3,
++			.has_pd = true,
++			.hw_ops = &vfe_ops_4_8,
++			.formats_rdi = &vfe_formats_rdi_8x96,
++			.formats_pix = &vfe_formats_pix_8x96
++		}
++	},
++
++	/* VFE1 */
++	{
++		.regulators = {},
++		.clock = { "mnoc_ahb", "top_ahb", "ahb", "vfe1",
++			   "csi_vfe1", "vfe_vbif_ahb", "vfe1_ahb",
++			   "vfe_vbif_axi", "vfe1_stream" },
++		.clock_rate = { { 0 },
++				{ 0 },
++				{ 0 },
++				{ 200000000, 300000000, 320000000,
++				  384000000, 404000000, 480000000,
++				  576000000, 600000000 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 },
++				{ 0 } },
++		.reg = { "vfe1" },
++		.interrupt = { "vfe1" },
++		.vfe = {
++			.line_num = 3,
++			.has_pd = true,
++			.hw_ops = &vfe_ops_4_8,
++			.formats_rdi = &vfe_formats_rdi_8x96,
++			.formats_pix = &vfe_formats_pix_8x96
++		}
++	}
++};
++
+ static const struct camss_subdev_resources csiphy_res_845[] = {
+ 	/* CSIPHY0 */
+ 	{
+@@ -2235,8 +2475,7 @@ static int camss_probe(struct platform_device *pdev)
+ 	if (!camss->csid)
+ 		return -ENOMEM;
+ 
+-	if (camss->res->version == CAMSS_8x16 ||
+-	    camss->res->version == CAMSS_8x96) {
++	if (camss->res->ispif_res) {
+ 		camss->ispif = devm_kcalloc(dev, 1, sizeof(*camss->ispif), GFP_KERNEL);
+ 		if (!camss->ispif)
+ 			return -ENOMEM;
+@@ -2403,6 +2642,19 @@ static const struct camss_resources sdm660_resources = {
+ 	.link_entities = camss_link_entities
+ };
+ 
++static const struct camss_resources msm8998_resources = {
++	.version = CAMSS_8998,
++	.pd_name = "top",
++	.csiphy_res = csiphy_res_8998,
++	.csid_res = csid_res_8998,
++	.ispif_res = &ispif_res_8998,
++	.vfe_res = vfe_res_8998,
++	.csiphy_num = ARRAY_SIZE(csiphy_res_8998),
++	.csid_num = ARRAY_SIZE(csid_res_8998),
++	.vfe_num = ARRAY_SIZE(vfe_res_8998),
++	.link_entities = camss_link_entities
++};
++
+ static const struct camss_resources sdm845_resources = {
+ 	.version = CAMSS_845,
+ 	.csiphy_res = csiphy_res_845,
+@@ -2447,6 +2699,7 @@ static const struct of_device_id camss_dt_match[] = {
+ 	{ .compatible = "qcom,msm8916-camss", .data = &msm8916_resources },
+ 	{ .compatible = "qcom,msm8996-camss", .data = &msm8996_resources },
+ 	{ .compatible = "qcom,sdm660-camss", .data = &sdm660_resources },
++	{ .compatible = "qcom,msm8998-camss", .data = &msm8998_resources },
+ 	{ .compatible = "qcom,sdm845-camss", .data = &sdm845_resources },
+ 	{ .compatible = "qcom,sm8250-camss", .data = &sm8250_resources },
+ 	{ .compatible = "qcom,sc8280xp-camss", .data = &sc8280xp_resources },
+diff --git a/drivers/media/platform/qcom/camss/camss.h b/drivers/media/platform/qcom/camss/camss.h
+index 73c47c07f..af914d23a 100644
+--- a/drivers/media/platform/qcom/camss/camss.h
++++ b/drivers/media/platform/qcom/camss/camss.h
+@@ -76,6 +76,7 @@ enum camss_version {
+ 	CAMSS_8x16,
+ 	CAMSS_8x96,
+ 	CAMSS_660,
++	CAMSS_8998,
+ 	CAMSS_845,
+ 	CAMSS_8250,
+ 	CAMSS_8280XP,
+-- 
+2.53.0
+
