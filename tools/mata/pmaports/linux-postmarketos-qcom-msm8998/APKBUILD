@@ -21,6 +21,7 @@ makedepends="
 	linux-headers
 	openssl-dev
 	perl
+	pigz
 	postmarketos-installkernel
 	python3
 	xz
@@ -69,8 +70,10 @@ build() {
 package() {
 	mkdir -p "$pkgdir"/boot
 
-	install -Dm644 "$builddir"/arch/"$_carch"/boot/Image.gz \
-		"$pkgdir"/boot/vmlinuz
+	# Essential PH-1 ABL rejects Image.gz-dtb > 0x6a9000 (6,983,680 B);
+	# pigz -11 shaves ~270 KB off gzip -9 so boot_a always stays safely below limit.
+	pigz -11 -c "$builddir"/arch/"$_carch"/boot/Image > "$pkgdir"/boot/vmlinuz
+	chmod 644 "$pkgdir"/boot/vmlinuz
 
 	make modules_install dtbs_install \
 		ARCH="$_carch" \
