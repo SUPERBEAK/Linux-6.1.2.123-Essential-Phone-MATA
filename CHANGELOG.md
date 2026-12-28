@@ -4,6 +4,11 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `6.12.123-r25` — Rear ToF Laser Rangefinder (`ST VL53L0X`) (2026-12-27)
+- **Enabled `ST VL53L0X` Time-of-Flight laser rangefinder** (Patch `0024`, `CONFIG_VL53L0X_I2C=m`):
+  - Added `pm8998_l21` (`2.96 V`, parent `vdd_l13_l19_l21-supply = <&vreg_bob>`), `tlmm` pinctrl for `gpio126` (`RANGING_EN`) and `gpio26` (ToF IRQ), and `proximity@29` (`st,vl53l0x`) on `&blsp1_i2c2` in `msm8998-essential-mata.dts`.
+  - Hardware-verified `/sys/bus/iio/devices/iio:device2` (`vl53l0x`, `msmgpio 26 Edge` IRQ firing on every sample) with live millimeter distance tracking (`20 mm` → `95 mm` → `134 mm` → `159 mm`).
+
 ## `6.12.123-r24` — Rear Camera VCM Lens Actuators (`Asahi Kasei AK7371`) (2026-12-25)
 - **Added `AK7371` 10-bit VCM support in `drivers/media/i2c/ak7375.c`** (Patch `0023`, `CONFIG_VIDEO_AK7375=m`):
   - Wired both rear VCM actuators in `msm8998-essential-mata.dts`: `rear_rgb_vcm` (`0-000c`, `cam0_vaf_reg` GPIO 28, `cam0_vio_reg`) and `rear_mono_vcm` (`1-000f`, `cam1_vaf_reg` GPIO 30, `vreg_lvs1a_1p8`), linked via `lens-focus` phandles to both rear `imx258` cameras.

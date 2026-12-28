@@ -135,6 +135,7 @@
 		vdd_l6-supply = <&vreg_s5a_2p04>;
 		vdd_l7_l12_l14_l15-supply = <&vreg_s5a_2p04>;
 		vdd_l10_l23_l25-supply = <&vreg_bob>;
+		vdd_l13_l19_l21-supply = <&vreg_bob>;
 		vdd_l16_l28-supply = <&vreg_bob>;
 		vdd_l18_l22-supply = <&vreg_bob>;
 		vdd_l20_l24-supply = <&vreg_bob>;
@@ -215,6 +216,11 @@
 			regulator-allow-set-load;
 		};
 
+		vreg_l21a_2p96: l21 {
+			regulator-min-microvolt = <2960000>;
+			regulator-max-microvolt = <2960000>;
+		};
+
 		vreg_l22a_2p864: l22 {
 			regulator-min-microvolt = <2864000>;
 			regulator-max-microvolt = <2864000>;
@@ -281,6 +287,20 @@
 		drive-strength = <8>;
 		bias-disable;
 	};
+
+	tof_en_default: tof-en-default-state {
+		pins = "gpio126";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	tof_irq_default: tof-irq-default-state {
+		pins = "gpio26";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
 };
 
 &pmi8998_wled {
@@ -337,6 +357,20 @@
 
 &blsp1_i2c2 {
 	status = "okay";
+
+	proximity@29 {
+		compatible = "st,vl53l0x";
+		reg = <0x29>;
+
+		vdd-supply = <&vreg_l21a_2p96>;
+		reset-gpios = <&tlmm 126 GPIO_ACTIVE_LOW>;
+
+		interrupt-parent = <&tlmm>;
+		interrupts = <26 IRQ_TYPE_EDGE_FALLING>;
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&tof_en_default &tof_irq_default>;
+	};
 };
 
 &blsp1_i2c6 {
