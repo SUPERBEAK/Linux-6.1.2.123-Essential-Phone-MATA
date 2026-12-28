@@ -3,7 +3,7 @@ maintainer=""
 pkgname=device-essential-mata
 pkgdesc="Essential Phone PH-1"
 pkgver=12
-pkgrel=1
+pkgrel=2
 url="https://nura.eco"
 license="MIT"
 arch="aarch64"
@@ -34,6 +34,10 @@ source="
 	mata-uim.conf
 	mata-sensord.c
 	mata-sensord.service
+	mata-softisp.conf
+	mata-libcamera-env.conf
+	libcamera-softisp-imx258.yaml
+	libcamera-softisp-imx268.yaml
 "
 
 build() {
@@ -64,6 +68,10 @@ package() {
 	install -Dm755 "$srcdir"/mata-sensord "$pkgdir"/usr/bin/mata-sensord
 	install -Dm644 "$srcdir"/mata-sensord.service "$pkgdir"/usr/lib/systemd/system/mata-sensord.service
 	ln -s ../mata-sensord.service "$pkgdir"/usr/lib/systemd/system/multi-user.target.wants/mata-sensord.service
+	install -Dm644 "$srcdir"/mata-softisp.conf "$pkgdir"/usr/lib/systemd/user/wireplumber.service.d/10-mata-softisp.conf
+	install -Dm644 "$srcdir"/mata-libcamera-env.conf "$pkgdir"/usr/lib/environment.d/50-mata-libcamera.conf
+	install -Dm644 "$srcdir"/libcamera-softisp-imx258.yaml "$pkgdir"/etc/libcamera/ipa/softisp/imx258.yaml
+	install -Dm644 "$srcdir"/libcamera-softisp-imx268.yaml "$pkgdir"/etc/libcamera/ipa/softisp/imx268.yaml
 }
 
 nonfree_firmware() {
@@ -91,4 +99,8 @@ dc108a62758e9ba3a02c0b1ee047ba29960a9e6db36173200e628906c2208dda518e53462eec2b34
 4400b9cdb0a8d1998dc7e4606f7da3dbe892b40df47c20c233604768ce73230423ce2b34c7f30f9d84ca8b4a89f87433428345f16b3de1290a5f9e5ff453eb38  mata-uim.conf
 10cb2393c7a4d339bf3a5c33c7c9c8eb5f8a8d90f8ec6ec2b8cb3af6e35a4169b5f4445e4aff54023f5fb34ffc86def14717c91869d587dd800df881e24e822b  mata-sensord.c
 ae0e7c09bb389f13e299b2d679fd0df9e8ff124ef74463d39023045affb2fd37204a82f9a1afd405aff95ab8a3ac7844d364f6820c3e448d532f45ae5b020cdb  mata-sensord.service
+92b82f182ed4dfabde6959d03858e4d1f94a996e20e305e3d9b23078923cdacbbaa226db9b1a8a05bb4cf8f36f2446da44032b3d4f43daabdd6a8886ee6575da  mata-softisp.conf
+8c5665222e960f12a7e3d06a24a19c6a1ae511b6bbd7a5428943512bcf17c57b394e7aec51da1200aa23807a2a9aabef32c8f93fd46c5eb1986d0b65d734d9de  mata-libcamera-env.conf
+2ee566653b17d565d2c0de67cbe6ebad25df5aac6051cad78e6bae52016fa2ca0247e964d735ac776b3e0bd447ead9c4fcb26cd7629228cdba3ceb91b46f378f  libcamera-softisp-imx258.yaml
+2ee566653b17d565d2c0de67cbe6ebad25df5aac6051cad78e6bae52016fa2ca0247e964d735ac776b3e0bd447ead9c4fcb26cd7629228cdba3ceb91b46f378f  libcamera-softisp-imx268.yaml
 "

@@ -36,10 +36,16 @@
 #define IMX268_EXPOSURE_STEP		1
 
 #define IMX268_REG_ANALOG_GAIN		CCI_REG16(0x0204)
-#define IMX268_ANA_GAIN_MIN		0
-#define IMX268_ANA_GAIN_MAX		480
+/*
+ * Linear Q4 analog gain (16 = 1.0x .. 256 = 16.0x), mapped to Sony
+ * inverse-linear register code: reg = 512 - 512 / gain = 512 - 8192 / val.
+ * Allows libcamera IPASoftIsp (which has no CameraSensorHelperImx268 and
+ * falls back to linear gain) to drive the full 1x..16x range accurately.
+ */
+#define IMX268_ANA_GAIN_MIN		16
+#define IMX268_ANA_GAIN_MAX		256
 #define IMX268_ANA_GAIN_STEP		1
-#define IMX268_ANA_GAIN_DEFAULT		0
+#define IMX268_ANA_GAIN_DEFAULT		16
 
 #define IMX268_REG_GR_DIGITAL_GAIN	CCI_REG16(0x020e)
 #define IMX268_REG_R_DIGITAL_GAIN	CCI_REG16(0x0210)
@@ -338,7 +344,7 @@ static int imx268_set_ctrl(struct v4l2_ctrl *ctrl)
 	switch (ctrl->id) {
 	case V4L2_CID_ANALOGUE_GAIN:
 		ret = cci_write(imx268->regmap, IMX268_REG_ANALOG_GAIN,
-				ctrl->val, NULL);
+				512 - 8192 / ctrl->val, NULL);
 		break;
 	case V4L2_CID_DIGITAL_GAIN:
 		cci_write(imx268->regmap, IMX268_REG_GR_DIGITAL_GAIN, ctrl->val, &ret);
@@ -379,7 +385,7 @@ static int imx268_enum_mbus_code(struct v4l2_subdev *sd,
 	if (code->index > 0)
 		return -EINVAL;
 
-	code->code = MEDIA_BUS_FMT_SGRBG10_1X10;
+	code->code = MEDIA_BUS_FMT_SRGGB10_1X10;
 	return 0;
 }
 
@@ -390,7 +396,7 @@ static int imx268_enum_frame_size(struct v4l2_subdev *sd,
 	if (fse->index >= ARRAY_SIZE(imx268_modes))
 		return -EINVAL;
 
-	if (fse->code != MEDIA_BUS_FMT_SGRBG10_1X10)
+	if (fse->code != MEDIA_BUS_FMT_SRGGB10_1X10)
 		return -EINVAL;
 
 	fse->min_width = imx268_modes[fse->index].width;
@@ -406,7 +412,7 @@ static void imx268_update_pad_format(const struct imx268_mode *mode,
 {
 	fmt->width = mode->width;
 	fmt->height = mode->height;
-	fmt->code = MEDIA_BUS_FMT_SGRBG10_1X10;
+	fmt->code = MEDIA_BUS_FMT_SRGGB10_1X10;
 	fmt->field = V4L2_FIELD_NONE;
 	fmt->colorspace = V4L2_COLORSPACE_RAW;
 	fmt->ycbcr_enc = V4L2_YCBCR_ENC_DEFAULT;

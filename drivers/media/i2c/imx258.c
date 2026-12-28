@@ -1258,12 +1258,12 @@ static int imx258_init_controls(struct imx258 *imx258)
 		imx258->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	imx258->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx258_ctrl_ops,
-					  V4L2_CID_HFLIP, 0, 1, 1, 1);
+					  V4L2_CID_HFLIP, 0, 1, 1, 0);
 	if (imx258->hflip)
 		imx258->hflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
 
 	imx258->vflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx258_ctrl_ops,
-					  V4L2_CID_VFLIP, 0, 1, 1, 1);
+					  V4L2_CID_VFLIP, 0, 1, 1, 0);
 	if (imx258->vflip)
 		imx258->vflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
 

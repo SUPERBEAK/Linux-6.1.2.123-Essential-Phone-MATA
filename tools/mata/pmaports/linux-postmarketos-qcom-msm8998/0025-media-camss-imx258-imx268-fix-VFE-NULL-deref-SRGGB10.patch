@@ -1,0 +1,107 @@
+From 3d9ba3354ef6aa17d5c514dd769f33275174f6ec Mon Sep 17 00:00:00 2001
+From: SUPERBEAK <superbeak@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 23:02:18 -0500
+Subject: [PATCH] media: camss/imx258/imx268: fix VFE genpd_link NULL deref,
+ IMX268 SRGGB10+gain, and IMX258 default flip
+
+---
+ drivers/media/i2c/imx258.c                    |  4 ++--
+ drivers/media/i2c/imx268.c                    | 20 ++++++++++++-------
+ drivers/media/platform/qcom/camss/camss-vfe.c |  2 +-
+ 3 files changed, 16 insertions(+), 10 deletions(-)
+
+diff --git a/drivers/media/i2c/imx258.c b/drivers/media/i2c/imx258.c
+index fc6146fd1..ea8cfd277 100644
+--- a/drivers/media/i2c/imx258.c
++++ b/drivers/media/i2c/imx258.c
+@@ -1258,12 +1258,12 @@ static int imx258_init_controls(struct imx258 *imx258)
+ 		imx258->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
+ 
+ 	imx258->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx258_ctrl_ops,
+-					  V4L2_CID_HFLIP, 0, 1, 1, 1);
++					  V4L2_CID_HFLIP, 0, 1, 1, 0);
+ 	if (imx258->hflip)
+ 		imx258->hflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
+ 
+ 	imx258->vflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx258_ctrl_ops,
+-					  V4L2_CID_VFLIP, 0, 1, 1, 1);
++					  V4L2_CID_VFLIP, 0, 1, 1, 0);
+ 	if (imx258->vflip)
+ 		imx258->vflip->flags |= V4L2_CTRL_FLAG_MODIFY_LAYOUT;
+ 
+diff --git a/drivers/media/i2c/imx268.c b/drivers/media/i2c/imx268.c
+index 19cbc115e..cf045fce5 100644
+--- a/drivers/media/i2c/imx268.c
++++ b/drivers/media/i2c/imx268.c
+@@ -36,10 +36,16 @@
+ #define IMX268_EXPOSURE_STEP		1
+ 
+ #define IMX268_REG_ANALOG_GAIN		CCI_REG16(0x0204)
+-#define IMX268_ANA_GAIN_MIN		0
+-#define IMX268_ANA_GAIN_MAX		480
++/*
++ * Linear Q4 analog gain (16 = 1.0x .. 256 = 16.0x), mapped to Sony
++ * inverse-linear register code: reg = 512 - 512 / gain = 512 - 8192 / val.
++ * Allows libcamera IPASoftIsp (which has no CameraSensorHelperImx268 and
++ * falls back to linear gain) to drive the full 1x..16x range accurately.
++ */
++#define IMX268_ANA_GAIN_MIN		16
++#define IMX268_ANA_GAIN_MAX		256
+ #define IMX268_ANA_GAIN_STEP		1
+-#define IMX268_ANA_GAIN_DEFAULT		0
++#define IMX268_ANA_GAIN_DEFAULT		16
+ 
+ #define IMX268_REG_GR_DIGITAL_GAIN	CCI_REG16(0x020e)
+ #define IMX268_REG_R_DIGITAL_GAIN	CCI_REG16(0x0210)
+@@ -338,7 +344,7 @@ static int imx268_set_ctrl(struct v4l2_ctrl *ctrl)
+ 	switch (ctrl->id) {
+ 	case V4L2_CID_ANALOGUE_GAIN:
+ 		ret = cci_write(imx268->regmap, IMX268_REG_ANALOG_GAIN,
+-				ctrl->val, NULL);
++				512 - 8192 / ctrl->val, NULL);
+ 		break;
+ 	case V4L2_CID_DIGITAL_GAIN:
+ 		cci_write(imx268->regmap, IMX268_REG_GR_DIGITAL_GAIN, ctrl->val, &ret);
+@@ -379,7 +385,7 @@ static int imx268_enum_mbus_code(struct v4l2_subdev *sd,
+ 	if (code->index > 0)
+ 		return -EINVAL;
+ 
+-	code->code = MEDIA_BUS_FMT_SGRBG10_1X10;
++	code->code = MEDIA_BUS_FMT_SRGGB10_1X10;
+ 	return 0;
+ }
+ 
+@@ -390,7 +396,7 @@ static int imx268_enum_frame_size(struct v4l2_subdev *sd,
+ 	if (fse->index >= ARRAY_SIZE(imx268_modes))
+ 		return -EINVAL;
+ 
+-	if (fse->code != MEDIA_BUS_FMT_SGRBG10_1X10)
++	if (fse->code != MEDIA_BUS_FMT_SRGGB10_1X10)
+ 		return -EINVAL;
+ 
+ 	fse->min_width = imx268_modes[fse->index].width;
+@@ -406,7 +412,7 @@ static void imx268_update_pad_format(const struct imx268_mode *mode,
+ {
+ 	fmt->width = mode->width;
+ 	fmt->height = mode->height;
+-	fmt->code = MEDIA_BUS_FMT_SGRBG10_1X10;
++	fmt->code = MEDIA_BUS_FMT_SRGGB10_1X10;
+ 	fmt->field = V4L2_FIELD_NONE;
+ 	fmt->colorspace = V4L2_COLORSPACE_RAW;
+ 	fmt->ycbcr_enc = V4L2_YCBCR_ENC_DEFAULT;
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe.c b/drivers/media/platform/qcom/camss/camss-vfe.c
+index 9b27d3feb..c6c34f072 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe.c
+@@ -863,7 +863,7 @@ void vfe_isr_reset_ack(struct vfe_device *vfe)
+  */
+ void vfe_pm_domain_off(struct vfe_device *vfe)
+ {
+-	if (!vfe->genpd)
++	if (!vfe->genpd || !vfe->genpd_link)
+ 		return;
+ 
+ 	device_link_del(vfe->genpd_link);
+-- 
+2.53.0
+

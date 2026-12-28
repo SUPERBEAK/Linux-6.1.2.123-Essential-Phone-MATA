@@ -4,6 +4,16 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `6.12.123-r26` + `device-essential-mata 12-r2` — Camera Pipeline Fixes & CPU SoftISP Tuning (WIP) (2026-12-28)
+- **Kernel camera driver fixes** (Patch `0025`):
+  - `camss-vfe.c`: guard `!vfe->genpd_link` in `vfe_pm_domain_off()` to prevent a `NULL` pointer dereference on VFE teardown / camera switching.
+  - `imx268.c`: fix front 8MP Bayer order (`MEDIA_BUS_FMT_SRGGB10_1X10`) and map linear Q4 `V4L2_CID_ANALOGUE_GAIN` (`16..256` = `1×..16×`) to Sony's inverse-linear gain register (`512 - 8192 / val`) so `libcamera` `IPASoftIsp` drives the full gain range accurately.
+  - `imx258.c`: default `V4L2_CID_HFLIP` and `V4L2_CID_VFLIP` to `0` for upright rear camera orientation.
+- **Userspace `device-essential-mata 12-r2` camera tuning**:
+  - Forced `LIBCAMERA_SOFTISP_MODE=cpu` via WirePlumber drop-in (`10-mata-softisp.conf`) and `environment.d` (`50-mata-libcamera.conf`) to work around Adreno 540 `debayer_egl` black frames / VFE0 overflow in `libcamera v0.8.0`.
+  - Added Sony 10-bit black-level (`4096`) SoftISP IPA tuning files (`/etc/libcamera/ipa/softisp/imx258.yaml` and `imx268.yaml`).
+  - Camera image quality, exposure, color, and AF tuning remain **WIP**.
+
 ## `6.12.123-r25` — Rear ToF Laser Rangefinder (`ST VL53L0X`) (2026-12-27)
 - **Enabled `ST VL53L0X` Time-of-Flight laser rangefinder** (Patch `0024`, `CONFIG_VL53L0X_I2C=m`):
   - Added `pm8998_l21` (`2.96 V`, parent `vdd_l13_l19_l21-supply = <&vreg_bob>`), `tlmm` pinctrl for `gpio126` (`RANGING_EN`) and `gpio26` (ToF IRQ), and `proximity@29` (`st,vl53l0x`) on `&blsp1_i2c2` in `msm8998-essential-mata.dts`.

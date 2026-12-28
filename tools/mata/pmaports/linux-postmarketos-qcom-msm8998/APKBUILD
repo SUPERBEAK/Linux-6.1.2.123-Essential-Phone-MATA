@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=25
+pkgrel=26
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -54,6 +54,7 @@ source="
 	0022-cpuidle-psci-add-s2idle-only-E3-0x42000343-system-do.patch
 	0023-media-ak7375-add-AK7371-10-bit-VCM-support-and-wire-.patch
 	0024-arm64-dts-qcom-msm8998-essential-mata-enable-VL53L0X-ToF-laser.patch
+	0025-media-camss-imx258-imx268-fix-VFE-NULL-deref-SRGGB10.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -119,4 +120,5 @@ fbacc06f8a9c1c0070da7167cdeb58eb4ef3cf465355d1c5784fb70bc7722f9eb42bcfe6bdcff1a8
 f695d8775c73b31a6cb3cf4f46d5c7dcf1e09e4de5bbe3692d50944c5baed89377aaf2d74a11a7ab1935f0de99cc586ff6909225bf8122cb4079e331b879b5d0  0022-cpuidle-psci-add-s2idle-only-E3-0x42000343-system-do.patch
 ba4a7a456b484f483997fa8f7445088651e5f98566e8bbe1b6ee2d6603bb704588d2fe50be6f37b430315d1cc49832eeb1b7c752d8c331e3b67ac2261a4bd560  0023-media-ak7375-add-AK7371-10-bit-VCM-support-and-wire-.patch
 ad7c675b5114a28e1b904e96da7cfa23da04f9e1578bd501eb0e70d75d5b3d387117b8540dce522be216286e8710b731e7a680b949850674d115bd28fc4b170d  0024-arm64-dts-qcom-msm8998-essential-mata-enable-VL53L0X-ToF-laser.patch
+e0769c17651cfaa6ea3eeeb31e17ba0dbc5b3ca0fc63647f9bc8d4af18fe96d2497da67de3a03b6f1788f8e92a9d3b10a5a6a087520649c6cbaa369e46e30b29  0025-media-camss-imx258-imx268-fix-VFE-NULL-deref-SRGGB10.patch
 "
