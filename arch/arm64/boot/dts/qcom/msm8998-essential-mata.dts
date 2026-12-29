@@ -816,7 +816,7 @@
 		lens-focus = <&rear_rgb_vcm>;
 
 		orientation = <1>;
-		rotation = <90>;
+		rotation = <270>;
 
 		port {
 			rear_rgb_ep: endpoint {
@@ -854,7 +854,7 @@
 		lens-focus = <&rear_mono_vcm>;
 
 		orientation = <1>;
-		rotation = <90>;
+		rotation = <270>;
 
 		port {
 			rear_mono_ep: endpoint {
@@ -882,7 +882,7 @@
 		vif-supply = <&cam2_vio_reg>;
 
 		orientation = <0>;
-		rotation = <270>;
+		rotation = <90>;
 
 		port {
 			front_cam_ep: endpoint {

@@ -863,11 +863,10 @@ void vfe_isr_reset_ack(struct vfe_device *vfe)
  */
 void vfe_pm_domain_off(struct vfe_device *vfe)
 {
-	if (!vfe->genpd || !vfe->genpd_link)
+	if (!vfe->genpd)
 		return;
 
-	device_link_del(vfe->genpd_link);
-	vfe->genpd_link = NULL;
+	pm_runtime_put_sync(vfe->genpd);
 }
 
 /*
@@ -876,19 +875,10 @@ void vfe_pm_domain_off(struct vfe_device *vfe)
  */
 int vfe_pm_domain_on(struct vfe_device *vfe)
 {
-	struct camss *camss = vfe->camss;
-
 	if (!vfe->genpd)
 		return 0;
 
-	vfe->genpd_link = device_link_add(camss->dev, vfe->genpd,
-					  DL_FLAG_STATELESS |
-					  DL_FLAG_PM_RUNTIME |
-					  DL_FLAG_RPM_ACTIVE);
-	if (!vfe->genpd_link)
-		return -EINVAL;
-
-	return 0;
+	return pm_runtime_resume_and_get(vfe->genpd);
 }
 
 static int vfe_match_clock_names(struct vfe_device *vfe,
@@ -1897,9 +1887,6 @@ int msm_vfe_subdev_init(struct camss *camss, struct vfe_device *vfe,
  */
 void msm_vfe_genpd_cleanup(struct vfe_device *vfe)
 {
-	if (vfe->genpd_link)
-		device_link_del(vfe->genpd_link);
-
 	if (vfe->genpd)
 		dev_pm_domain_detach(vfe->genpd, true);
 }

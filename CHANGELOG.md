@@ -4,6 +4,21 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `v6.12.123-r27` — 183× DRAM BIMC Handoff Fix, 1 ms CPU Ramp, TSENS Thermal Zones & Camera WIP Fixes (2026-12-28)
+- **183× DRAM bandwidth fix (`clk-smd-rpm.c`)** (Patch `0026`):
+  - Clamped `QCOM_RPM_SMD_KEY_RATE` handoff vote to `INT_MAX / 1000` (kHz) so MSM8998 RPM firmware no longer overflows 32-bit Hz conversion and drops BIMC/DDR to the `19.2 MHz` XO floor (`50 MB/s` → `9.19 GB/s`).
+- **100× faster CPU frequency ramp (`qcom-cpufreq-hw.c`)** (Patch `0026`):
+  - Defaulted `policy->transition_delay_us` to `1 ms` (`USEC_PER_MSEC`) when the OPP table omits `transition-latency`, fixing `6.44 s` → `1 ms` `schedutil` frequency scaling latency.
+- **SoC thermal monitoring (`CONFIG_QCOM_TSENS=y`)**:
+  - Enabled Qualcomm TSENS (`21` hardware thermal zones across Silver/Gold CPU clusters, GPU, modem, and SoC) in `mata_6.12.config` and `config-postmarketos-qcom-msm8998.aarch64`.
+- **Camera pipeline stability & orientation fixes (WIP)** (Patch `0026`):
+  - `camss-vfe-4-8.c`: enabled 16-word RDI burst (`WR_BUFFER_CFG = 0x3`), programmed MSM8998 VFE QoS (`0xaaa9aaa9`) and DS (`0xcccc0011` / `0x40000103`) registers, and added `BUS_OVERFLOW` IRQ storm guard (rate-limited log + mask-off).
+  - `camss-vfe.c` / `camss-vfe.h`: replaced manual `device_link_add`/`del` with PM-runtime refcounted `pm_runtime_resume_and_get()` / `pm_runtime_put_sync()` on `vfe->genpd`.
+  - `msm8998-essential-mata.dts`: corrected sensor `rotation` metadata (`270` rear, `90` front).
+  - `imx258.c`: added cold-boot power-up settle delay and I2C retry.
+  - `ak7375.c`: powered `vio` before `vdd`, added resume I2C retry, and set `AK7371` hyperfocal default position to `200`.
+  - Cameras remain **Working (WIP)** — functional in `libcamera` CPU SoftISP + PipeWire / Phosh Snapshot with ongoing image quality, exposure, color, and AF tuning.
+
 ## `6.12.123-r26` + `device-essential-mata 12-r2` — Camera Pipeline Fixes & CPU SoftISP Tuning (WIP) (2026-12-28)
 - **Kernel camera driver fixes** (Patch `0025`):
   - `camss-vfe.c`: guard `!vfe->genpd_link` in `vfe_pm_domain_off()` to prevent a `NULL` pointer dereference on VFE teardown / camera switching.

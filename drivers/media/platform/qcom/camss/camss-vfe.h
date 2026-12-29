@@ -165,7 +165,6 @@ struct vfe_device {
 	struct vfe_isr_ops isr_ops;
 	struct camss_video_ops video_ops;
 	struct device *genpd;
-	struct device_link *genpd_link;
 };
 
 struct camss_subdev_resources;

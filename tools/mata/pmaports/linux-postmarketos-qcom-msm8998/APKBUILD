@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=26
+pkgrel=27
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -55,6 +55,7 @@ source="
 	0023-media-ak7375-add-AK7371-10-bit-VCM-support-and-wire-.patch
 	0024-arm64-dts-qcom-msm8998-essential-mata-enable-VL53L0X-ToF-laser.patch
 	0025-media-camss-imx258-imx268-fix-VFE-NULL-deref-SRGGB10.patch
+	0026-mata-fix-BIMC-handoff-1ms-cpufreq-VFE48-and-cam-fixes.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -95,7 +96,7 @@ package() {
 
 sha512sums="
 11016f5194581ccec445633f4911e58db626170cc691bae992cb5e8a4b88b425c2627f289bd3ff9744870ba42270df7ed650d08a7cbb9afb4fc81445e7682762  linux-6.12.123.tar.xz
-6d5c1ba77e6743a4706ae1a7d8f9b38620b11e5710b43f7b7b75e8bcf5679fdfe3682f84016e9f9bc6d1de614323ba76e9dede17eed321aae96f3e800be0dd59  config-postmarketos-qcom-msm8998.aarch64
+69e887f618047ee697e6c0ad18b2543db2fec15851658c55fb96e12f4338b40d1fc8d62fe153468ca9eb634a252678c88d3855172078b96d29c5e716a4fbdc90  config-postmarketos-qcom-msm8998.aarch64
 314027a46057480a9af82e964552f15d63eb9232adf2f9fa3096ebae0eb02b8f41de5669eb803618290e8ea974fe2b122869c90ad40462eda72c1d6b21a9be6e  0001-mata-bring-up-1440x2560-60Hz-DSC-display-WLED-TFA989.patch
 1b8ff215519f3b87c647d7e8f4f76d6d76d043a729aed3511613c0194dcb34f6a867d7938ba29b569e616b5196b7c39fd57f7feff25d5ae03d9851d51c5ffe67  0002-mata-enable-SLPI-remoteproc-FastRPC-VMID_SSC_Q6-38-f.patch
 2c6dab146d9b9b707d215da05762fe7c3e83aa4dc506dd96738af91786cbe63080145b1380a4e1440856685f06b2716da58a519de3d2026f572f7770b6494eb7  0003-mata-enable-Adreno-540-GPU-PM8005-S1-VDD_GFX-NT35597.patch
@@ -121,4 +122,5 @@ f695d8775c73b31a6cb3cf4f46d5c7dcf1e09e4de5bbe3692d50944c5baed89377aaf2d74a11a7ab
 ba4a7a456b484f483997fa8f7445088651e5f98566e8bbe1b6ee2d6603bb704588d2fe50be6f37b430315d1cc49832eeb1b7c752d8c331e3b67ac2261a4bd560  0023-media-ak7375-add-AK7371-10-bit-VCM-support-and-wire-.patch
 ad7c675b5114a28e1b904e96da7cfa23da04f9e1578bd501eb0e70d75d5b3d387117b8540dce522be216286e8710b731e7a680b949850674d115bd28fc4b170d  0024-arm64-dts-qcom-msm8998-essential-mata-enable-VL53L0X-ToF-laser.patch
 e0769c17651cfaa6ea3eeeb31e17ba0dbc5b3ca0fc63647f9bc8d4af18fe96d2497da67de3a03b6f1788f8e92a9d3b10a5a6a087520649c6cbaa369e46e30b29  0025-media-camss-imx258-imx268-fix-VFE-NULL-deref-SRGGB10.patch
+d675905c4bc282fd6db653901e5ac692762aeb455703465d20d274500cf01a94430b52fbb7ebd1b57eb4ecd70edc43609e2201c8df19571f49747e168f88a3e8  0026-mata-fix-BIMC-handoff-1ms-cpufreq-VFE48-and-cam-fixes.patch
 "

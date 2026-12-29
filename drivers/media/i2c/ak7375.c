@@ -18,6 +18,7 @@ struct ak73xx_chipdef {
 	u8 mode_standby;
 	bool has_standby;	/* Some chips may not have standby mode */
 	u16 focus_pos_max;
+	u16 focus_pos_default;
 	/*
 	 * This sets the minimum granularity for the focus positions.
 	 * A value of 1 gives maximum accuracy for a desired focus position
@@ -59,10 +60,11 @@ static const struct ak73xx_chipdef ak7371_cdef = {
 	.mode_standby	= 0x40,
 	.has_standby	= true,
 	.focus_pos_max	= 1023,
+	.focus_pos_default = 200,
 	.focus_steps	= 1,
 	.ctrl_steps	= 16,
 	.ctrl_delay_us	= 1000,
-	.power_delay_us	= 15000,
+	.power_delay_us	= 20000,
 };
 
 static const struct ak73xx_chipdef ak7375_cdef = {
@@ -80,8 +82,8 @@ static const struct ak73xx_chipdef ak7375_cdef = {
 };
 
 static const char * const ak7375_supply_names[] = {
-	"vdd",
 	"vio",
+	"vdd",
 };
 
 /* ak7375 device structure */
@@ -179,7 +181,8 @@ static int ak7375_init_controls(struct ak7375_device *dev_vcm)
 	v4l2_ctrl_handler_init(hdl, 1);
 
 	dev_vcm->focus = v4l2_ctrl_new_std(hdl, ops, V4L2_CID_FOCUS_ABSOLUTE,
-		0, cdef->focus_pos_max, cdef->focus_steps, 0);
+		0, cdef->focus_pos_max, cdef->focus_steps,
+		cdef->focus_pos_default);
 
 	if (hdl->error)
 		dev_err(dev_vcm->sd.dev, "%s fail error: 0x%x\n",
@@ -306,7 +309,7 @@ static int __maybe_unused ak7375_vcm_resume(struct device *dev)
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct ak7375_device *ak7375_dev = sd_to_ak7375_vcm(sd);
 	const struct ak73xx_chipdef *cdef = ak7375_dev->cdef;
-	int ret, val;
+	int ret, val, attempt;
 
 	if (ak7375_dev->active)
 		return 0;
@@ -319,10 +322,17 @@ static int __maybe_unused ak7375_vcm_resume(struct device *dev)
 	/* Wait for vcm to become ready */
 	usleep_range(cdef->power_delay_us, cdef->power_delay_us + 500);
 
-	ret = ak7375_i2c_write(ak7375_dev, cdef->reg_cont,
-			       cdef->mode_active, 1);
+	for (attempt = 0; attempt < 3; attempt++) {
+		ret = ak7375_i2c_write(ak7375_dev, cdef->reg_cont,
+				       cdef->mode_active, 1);
+		if (!ret)
+			break;
+		usleep_range(5000, 6000);
+	}
 	if (ret) {
 		dev_err(dev, "%s I2C failure: %d\n", __func__, ret);
+		regulator_bulk_disable(ARRAY_SIZE(ak7375_supply_names),
+				       ak7375_dev->supplies);
 		return ret;
 	}
 

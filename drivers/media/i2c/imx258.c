@@ -1122,8 +1122,9 @@ static int imx258_power_on(struct device *dev)
 	}
 
 	if (imx258->reset_gpio) {
+		usleep_range(1000, 2000);
 		gpiod_set_value_cansleep(imx258->reset_gpio, 0);
-		usleep_range(2000, 3000);
+		usleep_range(5000, 6000);
 	}
 
 	return 0;
@@ -1184,14 +1185,19 @@ err_unlock:
 static int imx258_identify_module(struct imx258 *imx258)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx258->sd);
-	int ret;
+	int ret, attempt;
 	u64 val;
 
-	ret = cci_read(imx258->regmap, IMX258_REG_CHIP_ID,
-		       &val, NULL);
+	for (attempt = 0; attempt < 3; attempt++) {
+		ret = cci_read(imx258->regmap, IMX258_REG_CHIP_ID,
+			       &val, NULL);
+		if (!ret)
+			break;
+		usleep_range(2000, 3000);
+	}
 	if (ret) {
-		dev_err(&client->dev, "failed to read chip id %x\n",
-			IMX258_CHIP_ID);
+		dev_err(&client->dev, "failed to read chip id %x: %d\n",
+			IMX258_CHIP_ID, ret);
 		return ret;
 	}
 

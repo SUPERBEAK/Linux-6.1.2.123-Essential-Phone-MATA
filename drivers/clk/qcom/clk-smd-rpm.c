@@ -189,11 +189,25 @@ static DEFINE_MUTEX(rpm_smd_clk_lock);
 static int clk_smd_rpm_handoff(const struct clk_smd_rpm *r)
 {
 	int ret;
-	struct clk_smd_rpm_req req = {
-		.key = cpu_to_le32(r->rpm_key),
-		.nbytes = cpu_to_le32(sizeof(u32)),
-		.value = cpu_to_le32(r->branch ? 1 : INT_MAX),
-	};
+	u32 val;
+	struct clk_smd_rpm_req req;
+
+	if (r->branch)
+		val = 1;
+	else if (r->rpm_key == QCOM_RPM_SMD_KEY_RATE)
+		/*
+		 * QCOM_RPM_SMD_KEY_RATE expects kHz; raw INT_MAX (2.147 THz)
+		 * overflows 32-bit Hz conversion in MSM8998 RPM firmware and
+		 * drops BIMC/DDR to the 19.2 MHz XO floor when no interconnect
+		 * driver overwrites the handoff vote.
+		 */
+		val = INT_MAX / 1000;
+	else
+		val = INT_MAX;
+
+	req.key = cpu_to_le32(r->rpm_key);
+	req.nbytes = cpu_to_le32(sizeof(u32));
+	req.value = cpu_to_le32(val);
 
 	ret = qcom_rpm_smd_write(rpmcc_smd_rpm, QCOM_SMD_RPM_ACTIVE_STATE,
 				 r->rpm_res_type, r->rpm_clk_id, &req,

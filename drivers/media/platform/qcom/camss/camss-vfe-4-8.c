@@ -78,6 +78,7 @@
 #define VFE_0_IRQ_STATUS_1		0x070
 #define VFE_0_IRQ_STATUS_1_VIOLATION			BIT(7)
 #define VFE_0_IRQ_STATUS_1_BUS_BDG_HALT_ACK		BIT(8)
+#define VFE_0_IRQ_STATUS_1_IMAGE_MASTER_n_BUS_OVERFLOW(n)	BIT((n) + 9)
 #define VFE_0_IRQ_STATUS_1_RDIn_SOF(n)			BIT((n) + 29)
 
 #define VFE_0_IRQ_COMPOSITE_MASK_0	0x074
@@ -135,9 +136,11 @@
 #define VFE_0_BUS_BDG_QOS_CFG_6		0x41c
 #define VFE_0_BUS_BDG_QOS_CFG_7		0x420
 #define VFE_0_BUS_BDG_QOS_CFG_7_CFG	0x0005aa55
+#define VFE_0_BUS_BDG_QOS_CFG_8998	0xaaa9aaa9
 
 #define VFE_0_BUS_BDG_DS_CFG_0		0x424
 #define VFE_0_BUS_BDG_DS_CFG_0_CFG	0xcccc1111
+#define VFE_0_BUS_BDG_DS_CFG_0_8998	0xcccc0011
 #define VFE_0_BUS_BDG_DS_CFG_1		0x428
 #define VFE_0_BUS_BDG_DS_CFG_2		0x42c
 #define VFE_0_BUS_BDG_DS_CFG_3		0x430
@@ -155,6 +158,7 @@
 #define VFE_0_BUS_BDG_DS_CFG_15		0x460
 #define VFE_0_BUS_BDG_DS_CFG_16		0x464
 #define VFE_0_BUS_BDG_DS_CFG_16_CFG	0x00000110
+#define VFE_0_BUS_BDG_DS_CFG_16_8998	0x40000103
 
 #define VFE_0_RDI_CFG_x(x)		(0x46c + (0x4 * (x)))
 #define VFE_0_RDI_CFG_x_RDI_STREAM_SEL_SHIFT	28
@@ -292,12 +296,17 @@ static void vfe_halt_clear(struct vfe_device *vfe)
 
 static void vfe_wm_frame_based(struct vfe_device *vfe, u8 wm, u8 enable)
 {
-	if (enable)
+	if (enable) {
 		vfe_reg_set(vfe, VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG(wm),
 			    1 << VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG_FRM_BASED_SHIFT);
-	else
+		writel_relaxed(0x3, vfe->base +
+			       VFE_0_BUS_IMAGE_MASTER_n_WR_BUFFER_CFG(wm));
+	} else {
 		vfe_reg_clr(vfe, VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG(wm),
 			    1 << VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG_FRM_BASED_SHIFT);
+		writel_relaxed(0, vfe->base +
+			       VFE_0_BUS_IMAGE_MASTER_n_WR_BUFFER_CFG(wm));
+	}
 }
 
 #define CALC_WORD(width, M, N) (((width) * (M) + (N) - 1) / (N))
@@ -983,6 +992,16 @@ static irqreturn_t vfe_isr(int irq, void *dev)
 	if (value1 & VFE_0_IRQ_STATUS_1_BUS_BDG_HALT_ACK)
 		vfe->isr_ops.halt_ack(vfe);
 
+	for (i = 0; i < MSM_VFE_IMAGE_MASTERS_NUM; i++) {
+		if (value1 & VFE_0_IRQ_STATUS_1_IMAGE_MASTER_n_BUS_OVERFLOW(i)) {
+			dev_err_ratelimited(vfe->camss->dev,
+					    "VFE%u: WM%d bus overflow (status1 = 0x%08x)\n",
+					    vfe->id, i, value1);
+			vfe_reg_clr(vfe, VFE_0_IRQ_MASK_1,
+				    VFE_0_IRQ_MASK_1_IMAGE_MASTER_n_BUS_OVERFLOW(i));
+		}
+	}
+
 	for (i = VFE_LINE_RDI0; i < vfe->res->line_num; i++)
 		if (value0 & VFE_0_IRQ_STATUS_0_line_n_REG_UPDATE(i))
 			vfe->isr_ops.reg_update(vfe, i);
@@ -1035,6 +1054,13 @@ static void vfe_set_qos(struct vfe_device *vfe)
 	u32 val4 = VFE_0_BUS_BDG_QOS_CFG_4_CFG;
 	u32 val7 = VFE_0_BUS_BDG_QOS_CFG_7_CFG;
 
+	if (vfe->camss->res->version == CAMSS_8998) {
+		val = VFE_0_BUS_BDG_QOS_CFG_8998;
+		val3 = val;
+		val4 = val;
+		val7 = val;
+	}
+
 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_0);
 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_1);
 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_2);
@@ -1049,6 +1075,11 @@ static void vfe_set_ds(struct vfe_device *vfe)
 {
 	u32 val = VFE_0_BUS_BDG_DS_CFG_0_CFG;
 	u32 val16 = VFE_0_BUS_BDG_DS_CFG_16_CFG;
+
+	if (vfe->camss->res->version == CAMSS_8998) {
+		val = VFE_0_BUS_BDG_DS_CFG_0_8998;
+		val16 = VFE_0_BUS_BDG_DS_CFG_16_8998;
+	}
 
 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_DS_CFG_0);
 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_DS_CFG_1);
