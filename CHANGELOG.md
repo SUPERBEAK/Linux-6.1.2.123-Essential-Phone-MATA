@@ -4,6 +4,16 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `6.12.123-r28` — Camera LED Flash / Flashlight (`pmi8998_flash`), NFC (`NXP PN80T`) & IMX268 `1936×1096` Fast Preview (2026-12-29)
+- **Camera LED Flash / Flashlight (`pmi8998_flash`)** (Patch `0027`, `CONFIG_LEDS_QCOM_FLASH=m`, `CONFIG_V4L2_FLASH_LED_CLASS=m`):
+  - Enabled dual-tone rear LED flash in `msm8998-essential-mata.dts`: `white:flash` (`led-sources = <2>`) and `yellow:flash` (`led-sources = <1>`), matching Essential PH-1's physical LED channels so Phosh's Torch toggle drives the cool-white LED.
+  - Hardware-verified `/sys/class/leds/white:flash` and `/sys/class/leds/yellow:flash` with zero SPMI/flash errors.
+- **NFC (`NXP PN80T` @ `blsp1_i2c6` `0x28`)** (Patch `0027`, `CONFIG_NFC_NXP_NCI_I2C=m`):
+  - Enabled `nxp,nxp-nci-i2c` on `&blsp1_i2c6` with edge-rising `gpio92` IRQ and pinctrl.
+  - Hardware-verified `nfc0`: `0` IRQs in `COLD` mode (zero IRQ storm), `NFC_CMD_DEV_UP` returned `0`, `PROTOCOLS=0x7e` (JEWEL | MIFARE | FELICA | ISO14443 | NFC_DEP | ISO14443_B), `NFC_CMD_DEV_DOWN` returned `0`, and `4` clean edge IRQs for the NCI handshake.
+- **Front Camera `IMX268` `1936×1096` 2×2 Binned Fast-Preview Mode** (Patch `0027`):
+  - Added `1936×1096` 2×2 binned mode in `drivers/media/i2c/imx268.c` for smoother CPU SoftISP preview (Cameras remain **Working (WIP)**).
+
 ## `v6.12.123-r27` — 183× DRAM BIMC Handoff Fix, 1 ms CPU Ramp, TSENS Thermal Zones & Camera WIP Fixes (2026-12-28)
 - **183× DRAM bandwidth fix (`clk-smd-rpm.c`)** (Patch `0026`):
   - Clamped `QCOM_RPM_SMD_KEY_RATE` handoff vote to `INT_MAX / 1000` (kHz) so MSM8998 RPM firmware no longer overflows 32-bit Hz conversion and drops BIMC/DDR to the `19.2 MHz` XO floor (`50 MB/s` → `9.19 GB/s`).

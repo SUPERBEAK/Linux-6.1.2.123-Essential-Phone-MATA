@@ -1,0 +1,210 @@
+From: SUPERBEAK <superbeak@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 12:07:00 +0000
+Subject: [PATCH] mata: enable PMI8998 LED flash, NXP PN80T NFC, and IMX268 1936x1096 2x2 binned mode
+
+- arm64: dts: qcom: msm8998-essential-mata:
+  - Enable &pmi8998_flash dual-tone rear camera LED flash / torch
+    (led-0 white:flash on led-sources = <2>, led-1 yellow:flash on
+    led-sources = <1>).
+  - Enable NXP PN80T NFC controller (nxp,nxp-nci-i2c) on &blsp1_i2c6
+    (0x28) with edge-rising IRQ on gpio92 and proper pinctrl.
+- media: i2c: imx268:
+  - Add 1936x1096 2x2 binned fast-preview mode for smoother CPU SoftISP
+    front camera streaming.
+
+Signed-off-by: SUPERBEAK <superbeak@users.noreply.github.com>
+---
+ .../arm64/boot/dts/qcom/msm8998-essential-mata.dts | 57 ++++++++++++++
+ drivers/media/i2c/imx268.c                         | 90 ++++++++++++++++++++++
+ 2 files changed, 147 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts b/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
+index 1127fd071..616946b2c 100644
+--- a/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
++++ b/arch/arm64/boot/dts/qcom/msm8998-essential-mata.dts
+@@ -301,6 +301,27 @@ tof_irq_default: tof-irq-default-state {
+ 		drive-strength = <2>;
+ 		bias-disable;
+ 	};
++
++	nfc_int_active: nfc-int-active-state {
++		pins = "gpio92";
++		function = "gpio";
++		drive-strength = <6>;
++		bias-pull-down;
++	};
++
++	nfc_enable_active: nfc-enable-active-state {
++		pins = "gpio12";
++		function = "gpio";
++		drive-strength = <6>;
++		bias-disable;
++	};
++
++	nfc_firm_default: nfc-firm-default-state {
++		pins = "gpio93";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++	};
+ };
+ 
+ &pmi8998_wled {
+@@ -320,6 +341,28 @@ &pmi8998_haptics {
+ 	qcom,wave-play-rate-us = <4255>;
+ };
+ 
++&pmi8998_flash {
++	status = "okay";
++
++	led-0 {
++		function = LED_FUNCTION_FLASH;
++		color = <LED_COLOR_ID_WHITE>;
++		led-sources = <2>;
++		led-max-microamp = <500000>;
++		flash-max-microamp = <1500000>;
++		flash-max-timeout-us = <1280000>;
++	};
++
++	led-1 {
++		function = LED_FUNCTION_FLASH;
++		color = <LED_COLOR_ID_YELLOW>;
++		led-sources = <1>;
++		led-max-microamp = <500000>;
++		flash-max-microamp = <1500000>;
++		flash-max-timeout-us = <1280000>;
++	};
++};
++
+ &usb3 {
+ 	status = "okay";
+ };
+@@ -375,6 +418,20 @@ proximity@29 {
+ 
+ &blsp1_i2c6 {
+ 	status = "okay";
++
++	nfc@28 {
++		compatible = "nxp,nxp-nci-i2c";
++		reg = <0x28>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <92 IRQ_TYPE_EDGE_RISING>;
++
++		enable-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
++		firmware-gpios = <&tlmm 93 GPIO_ACTIVE_HIGH>;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&nfc_int_active &nfc_enable_active &nfc_firm_default>;
++	};
+ };
+ 
+ &blsp2_i2c3 {
+diff --git a/drivers/media/i2c/imx268.c b/drivers/media/i2c/imx268.c
+index cf045fce5..5ee4bab99 100644
+--- a/drivers/media/i2c/imx268.c
++++ b/drivers/media/i2c/imx268.c
+@@ -247,6 +247,79 @@ static const struct cci_reg_sequence imx268_mode_1288x728_regs[] = {
+ 	{ CCI_REG8(0x0b00), 0x01 },
+ };
+ 
++static const struct cci_reg_sequence imx268_mode_1936x1096_regs[] = {
++	{ CCI_REG8(0x0112), 0x0a },
++	{ CCI_REG8(0x0113), 0x0a },
++	{ CCI_REG8(0x0114), 0x03 },
++	{ CCI_REG8(0x0301), 0x05 },
++	{ CCI_REG8(0x0303), 0x02 },
++	{ CCI_REG8(0x0305), 0x04 },
++	{ CCI_REG8(0x0306), 0x00 },
++	{ CCI_REG8(0x0307), 0xc8 },
++	{ CCI_REG8(0x0309), 0x0a },
++	{ CCI_REG8(0x030b), 0x02 },
++	{ CCI_REG8(0x030d), 0x00 },
++	{ CCI_REG8(0x030e), 0x00 },
++	{ CCI_REG8(0x030f), 0x00 },
++	{ CCI_REG8(0x0310), 0x00 },
++	{ CCI_REG8(0x0820), 0x09 },
++	{ CCI_REG8(0x0821), 0x60 },
++	{ CCI_REG8(0x0822), 0x00 },
++	{ CCI_REG8(0x0823), 0x00 },
++	{ CCI_REG8(0x0342), 0x10 },
++	{ CCI_REG8(0x0343), 0x68 },
++	{ CCI_REG8(0x0340), 0x07 },
++	{ CCI_REG8(0x0341), 0x70 },
++	{ CCI_REG8(0x0344), 0x00 },
++	{ CCI_REG8(0x0345), 0x00 },
++	{ CCI_REG8(0x0346), 0x00 },
++	{ CCI_REG8(0x0347), 0x00 },
++	{ CCI_REG8(0x0348), 0x0f },
++	{ CCI_REG8(0x0349), 0x1f },
++	{ CCI_REG8(0x034a), 0x08 },
++	{ CCI_REG8(0x034b), 0x8f },
++	{ CCI_REG8(0x0381), 0x01 },
++	{ CCI_REG8(0x0383), 0x01 },
++	{ CCI_REG8(0x0385), 0x01 },
++	{ CCI_REG8(0x0387), 0x01 },
++	{ CCI_REG8(0x0900), 0x01 },
++	{ CCI_REG8(0x0901), 0x22 },
++	{ CCI_REG8(0x0401), 0x00 },
++	{ CCI_REG8(0x0404), 0x00 },
++	{ CCI_REG8(0x0405), 0x10 },
++	{ CCI_REG8(0x0408), 0x00 },
++	{ CCI_REG8(0x0409), 0x00 },
++	{ CCI_REG8(0x040a), 0x00 },
++	{ CCI_REG8(0x040b), 0x00 },
++	{ CCI_REG8(0x040c), 0x07 },
++	{ CCI_REG8(0x040d), 0x90 },
++	{ CCI_REG8(0x040e), 0x04 },
++	{ CCI_REG8(0x040f), 0x48 },
++	{ CCI_REG8(0x300d), 0x00 },
++	{ CCI_REG8(0x034c), 0x07 },
++	{ CCI_REG8(0x034d), 0x90 },
++	{ CCI_REG8(0x034e), 0x04 },
++	{ CCI_REG8(0x034f), 0x48 },
++	{ CCI_REG8(0x0202), 0x07 },
++	{ CCI_REG8(0x0203), 0x66 },
++	{ CCI_REG8(0x0204), 0x00 },
++	{ CCI_REG8(0x0205), 0x00 },
++	{ CCI_REG8(0x020e), 0x01 },
++	{ CCI_REG8(0x020f), 0x00 },
++	{ CCI_REG8(0x0210), 0x01 },
++	{ CCI_REG8(0x0211), 0x00 },
++	{ CCI_REG8(0x0212), 0x01 },
++	{ CCI_REG8(0x0213), 0x00 },
++	{ CCI_REG8(0x0214), 0x01 },
++	{ CCI_REG8(0x0215), 0x00 },
++	{ CCI_REG8(0x6568), 0x00 },
++	{ CCI_REG8(0x6b11), 0x8f },
++	{ CCI_REG8(0x6b12), 0xab },
++	{ CCI_REG8(0x6b13), 0xaa },
++	{ CCI_REG8(0x0220), 0x00 },
++	{ CCI_REG8(0x0b00), 0x01 },
++};
++
+ struct imx268_mode {
+ 	u32 width;
+ 	u32 height;
+@@ -278,6 +351,23 @@ static const struct imx268_mode imx268_modes[] = {
+ 		.regs = imx268_mode_3872x2192_regs,
+ 		.num_regs = ARRAY_SIZE(imx268_mode_3872x2192_regs),
+ 	},
++	{
++		.width = 1936,
++		.height = 1096,
++		.llp = 4200,
++		.vts_def = 1904,
++		.vts_min = 1120,
++		.link_freq_index = 1,
++		.pixel_rate = 240000000ULL,
++		.crop = {
++			.left = 0,
++			.top = 0,
++			.width = 3872,
++			.height = 2192,
++		},
++		.regs = imx268_mode_1936x1096_regs,
++		.num_regs = ARRAY_SIZE(imx268_mode_1936x1096_regs),
++	},
+ 	{
+ 		.width = 1288,
+ 		.height = 728,
