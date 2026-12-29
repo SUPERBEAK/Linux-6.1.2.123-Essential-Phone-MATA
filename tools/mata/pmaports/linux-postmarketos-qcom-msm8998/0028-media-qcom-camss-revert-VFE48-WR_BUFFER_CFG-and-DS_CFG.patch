@@ -1,0 +1,87 @@
+From: SUPERBEAK <superbeak@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 12:22:00 +0000
+Subject: [PATCH] media: qcom: camss: revert VFE 4.8 WR_BUFFER_CFG and QoS/DS overrides
+
+Restore mainline vfe_wm_frame_based(), vfe_set_qos(), and vfe_set_ds()
+defaults in camss-vfe-4-8.c while keeping the VFE_0_IRQ_STATUS_1
+IMAGE_MASTER_n_BUS_OVERFLOW rate-limited log and mask-off guard in
+vfe_isr(). Writing 0x3 to WR_BUFFER_CFG in frame-based mode and
+DS_CFG_16 = 0x40000103 without VBIF round-robin QoS setup caused
+per-frame WM0 bus overflow (status1 = 0x20000200) and black preview on
+imx268 and imx258.
+
+Signed-off-by: SUPERBEAK <superbeak@users.noreply.github.com>
+---
+ drivers/media/platform/qcom/camss/camss-vfe-4-8.c | 24 ++---------------------
+ 1 file changed, 2 insertions(+), 22 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/camss/camss-vfe-4-8.c b/drivers/media/platform/qcom/camss/camss-vfe-4-8.c
+index 6f506cd4d..87be9f8b7 100644
+--- a/drivers/media/platform/qcom/camss/camss-vfe-4-8.c
++++ b/drivers/media/platform/qcom/camss/camss-vfe-4-8.c
+@@ -136,11 +136,9 @@
+ #define VFE_0_BUS_BDG_QOS_CFG_6		0x41c
+ #define VFE_0_BUS_BDG_QOS_CFG_7		0x420
+ #define VFE_0_BUS_BDG_QOS_CFG_7_CFG	0x0005aa55
+-#define VFE_0_BUS_BDG_QOS_CFG_8998	0xaaa9aaa9
+ 
+ #define VFE_0_BUS_BDG_DS_CFG_0		0x424
+ #define VFE_0_BUS_BDG_DS_CFG_0_CFG	0xcccc1111
+-#define VFE_0_BUS_BDG_DS_CFG_0_8998	0xcccc0011
+ #define VFE_0_BUS_BDG_DS_CFG_1		0x428
+ #define VFE_0_BUS_BDG_DS_CFG_2		0x42c
+ #define VFE_0_BUS_BDG_DS_CFG_3		0x430
+@@ -158,7 +156,6 @@
+ #define VFE_0_BUS_BDG_DS_CFG_15		0x460
+ #define VFE_0_BUS_BDG_DS_CFG_16		0x464
+ #define VFE_0_BUS_BDG_DS_CFG_16_CFG	0x00000110
+-#define VFE_0_BUS_BDG_DS_CFG_16_8998	0x40000103
+ 
+ #define VFE_0_RDI_CFG_x(x)		(0x46c + (0x4 * (x)))
+ #define VFE_0_RDI_CFG_x_RDI_STREAM_SEL_SHIFT	28
+@@ -296,17 +293,12 @@ static void vfe_halt_clear(struct vfe_device *vfe)
+ 
+ static void vfe_wm_frame_based(struct vfe_device *vfe, u8 wm, u8 enable)
+ {
+-	if (enable) {
++	if (enable)
+ 		vfe_reg_set(vfe, VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG(wm),
+ 			    1 << VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG_FRM_BASED_SHIFT);
+-		writel_relaxed(0x3, vfe->base +
+-			       VFE_0_BUS_IMAGE_MASTER_n_WR_BUFFER_CFG(wm));
+-	} else {
++	else
+ 		vfe_reg_clr(vfe, VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG(wm),
+ 			    1 << VFE_0_BUS_IMAGE_MASTER_n_WR_ADDR_CFG_FRM_BASED_SHIFT);
+-		writel_relaxed(0, vfe->base +
+-			       VFE_0_BUS_IMAGE_MASTER_n_WR_BUFFER_CFG(wm));
+-	}
+ }
+ 
+ #define CALC_WORD(width, M, N) (((width) * (M) + (N) - 1) / (N))
+@@ -1054,13 +1046,6 @@ static void vfe_set_qos(struct vfe_device *vfe)
+ 	u32 val4 = VFE_0_BUS_BDG_QOS_CFG_4_CFG;
+ 	u32 val7 = VFE_0_BUS_BDG_QOS_CFG_7_CFG;
+ 
+-	if (vfe->camss->res->version == CAMSS_8998) {
+-		val = VFE_0_BUS_BDG_QOS_CFG_8998;
+-		val3 = val;
+-		val4 = val;
+-		val7 = val;
+-	}
+-
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_0);
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_1);
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_QOS_CFG_2);
+@@ -1076,11 +1061,6 @@ static void vfe_set_ds(struct vfe_device *vfe)
+ 	u32 val = VFE_0_BUS_BDG_DS_CFG_0_CFG;
+ 	u32 val16 = VFE_0_BUS_BDG_DS_CFG_16_CFG;
+ 
+-	if (vfe->camss->res->version == CAMSS_8998) {
+-		val = VFE_0_BUS_BDG_DS_CFG_0_8998;
+-		val16 = VFE_0_BUS_BDG_DS_CFG_16_8998;
+-	}
+-
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_DS_CFG_0);
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_DS_CFG_1);
+ 	writel_relaxed(val, vfe->base + VFE_0_BUS_BDG_DS_CFG_2);

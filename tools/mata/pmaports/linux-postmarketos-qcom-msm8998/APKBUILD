@@ -3,7 +3,7 @@ maintainer=""
 _flavor="postmarketos-qcom-msm8998"
 pkgname=linux-$_flavor
 pkgver=6.12.123
-pkgrel=28
+pkgrel=29
 pkgdesc="Mainline Linux 6.12 LTS kernel for MSM8998 devices"
 arch="aarch64"
 _carch="arm64"
@@ -57,6 +57,7 @@ source="
 	0025-media-camss-imx258-imx268-fix-VFE-NULL-deref-SRGGB10.patch
 	0026-mata-fix-BIMC-handoff-1ms-cpufreq-VFE48-and-cam-fixes.patch
 	0027-mata-enable-PMI8998-flash-NXP-PN80T-NFC-and-IMX268-1080p.patch
+	0028-media-qcom-camss-revert-VFE48-WR_BUFFER_CFG-and-DS_CFG.patch
 "
 builddir="$srcdir/linux-$pkgver"
 
@@ -125,4 +126,5 @@ ad7c675b5114a28e1b904e96da7cfa23da04f9e1578bd501eb0e70d75d5b3d387117b8540dce522b
 e0769c17651cfaa6ea3eeeb31e17ba0dbc5b3ca0fc63647f9bc8d4af18fe96d2497da67de3a03b6f1788f8e92a9d3b10a5a6a087520649c6cbaa369e46e30b29  0025-media-camss-imx258-imx268-fix-VFE-NULL-deref-SRGGB10.patch
 d675905c4bc282fd6db653901e5ac692762aeb455703465d20d274500cf01a94430b52fbb7ebd1b57eb4ecd70edc43609e2201c8df19571f49747e168f88a3e8  0026-mata-fix-BIMC-handoff-1ms-cpufreq-VFE48-and-cam-fixes.patch
 5bca1e4eb88d11a1ccb9420fef20b399c8b9455b0b16e510cc26f371ba2079264504fba39b6d4506cf46e98ce73f7a22c5f444557b025e390bf6da01873ebb3e  0027-mata-enable-PMI8998-flash-NXP-PN80T-NFC-and-IMX268-1080p.patch
+b4d0f5f599189bbfa14e3203797620311b1753d9dc0ddd503c1b86d73971fd007ab965f38b2bed7ea77b2ce6e528246a069de5ab247a5d362a2a108980f63f5a  0028-media-qcom-camss-revert-VFE48-WR_BUFFER_CFG-and-DS_CFG.patch
 "

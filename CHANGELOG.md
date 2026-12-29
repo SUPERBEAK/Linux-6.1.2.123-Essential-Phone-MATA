@@ -4,6 +4,11 @@ All notable hardware bringup milestones, kernel patches, and Nura / postmarketOS
 
 ---
 
+## `6.12.123-r29` — Revert VFE 4.8 `WR_BUFFER_CFG` & QoS/DS Regression (2026-12-29)
+- **Fixed per-frame `VFE0: WM0 bus overflow (0x20000200)` camera regression** (Patch `0028`):
+  - Reverted `WR_BUFFER_CFG` (`0x3`) in `vfe_wm_frame_based()` and `CAMSS_8998` `QoS`/`DS_CFG_16` overrides in `drivers/media/platform/qcom/camss/camss-vfe-4-8.c` (restoring mainline defaults while keeping the `VFE_0_IRQ_STATUS_1` `BUS_OVERFLOW` rate-limited log + mask-off guard in `vfe_isr()`).
+  - Verified live smooth front `imx268` (`1936×1096`) and rear `imx258` preview in Phosh Snapshot.
+
 ## `6.12.123-r28` — Camera LED Flash / Flashlight (`pmi8998_flash`), NFC (`NXP PN80T`) & IMX268 `1936×1096` Fast Preview (2026-12-29)
 - **Camera LED Flash / Flashlight (`pmi8998_flash`)** (Patch `0027`, `CONFIG_LEDS_QCOM_FLASH=m`, `CONFIG_V4L2_FLASH_LED_CLASS=m`):
   - Enabled dual-tone rear LED flash in `msm8998-essential-mata.dts`: `white:flash` (`led-sources = <2>`) and `yellow:flash` (`led-sources = <1>`), matching Essential PH-1's physical LED channels so Phosh's Torch toggle drives the cool-white LED.
