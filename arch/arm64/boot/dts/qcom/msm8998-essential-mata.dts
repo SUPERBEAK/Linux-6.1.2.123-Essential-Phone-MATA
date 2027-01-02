@@ -7,6 +7,7 @@
 
 #include <dt-bindings/firmware/qcom,scm.h>
 #include <dt-bindings/leds/common.h>
+#include <dt-bindings/sound/qcom,wcd9335.h>
 #include "msm8998.dtsi"
 #include "pm8005.dtsi"
 #include "pm8998.dtsi"
@@ -321,6 +322,13 @@
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;
+	};
+
+	wcd_intr_default: wcd-intr-default-state {
+		pins = "gpio54";
+		function = "gpio";
+		bias-pull-down;
+		drive-strength = <2>;
 	};
 };
 
@@ -651,6 +659,14 @@
 };
 
 &q6afedai {
+	dai@3 {
+		reg = <SLIMBUS_0_TX>;
+	};
+
+	dai@14 {
+		reg = <SLIMBUS_6_RX>;
+	};
+
 	dai@22 {
 		reg = <QUATERNARY_MI2S_RX>;
 		qcom,sd-lines = <0>;
@@ -686,6 +702,31 @@
 		model = "Essential-PH1";
 		pinctrl-names = "default";
 		pinctrl-0 = <&quat_mi2s_active>;
+		widgets = "Microphone", "Digital Mic0",
+			  "Microphone", "Digital Mic1",
+			  "Microphone", "Digital Mic2",
+			  "Microphone", "Digital Mic3",
+			  "Microphone", "Digital Mic4",
+			  "Microphone", "Digital Mic5";
+		audio-routing = "RX_BIAS", "MCLK",
+				"DMIC0", "MCLK",
+				"DMIC0", "MIC BIAS1",
+				"DMIC0", "Digital Mic0",
+				"DMIC1", "MCLK",
+				"DMIC1", "MIC BIAS1",
+				"DMIC1", "Digital Mic1",
+				"DMIC2", "MCLK",
+				"DMIC2", "MIC BIAS3",
+				"DMIC2", "Digital Mic2",
+				"DMIC3", "MCLK",
+				"DMIC3", "MIC BIAS3",
+				"DMIC3", "Digital Mic3",
+				"DMIC4", "MCLK",
+				"DMIC4", "MIC BIAS4",
+				"DMIC4", "Digital Mic4",
+				"DMIC5", "MCLK",
+				"DMIC5", "MIC BIAS4",
+				"DMIC5", "Digital Mic5";
 
 		mm1-dai-link {
 			link-name = "MultiMedia1";
@@ -713,6 +754,36 @@
 
 			codec {
 				sound-dai = <&speaker_amp>;
+			};
+		};
+
+		slim-rx-dai-link {
+			link-name = "SLIM Playback";
+			cpu {
+				sound-dai = <&q6afedai SLIMBUS_6_RX>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&wcd9335 AIF4_PB>;
+			};
+		};
+
+		slim-tx-dai-link {
+			link-name = "SLIM Capture";
+			cpu {
+				sound-dai = <&q6afedai SLIMBUS_0_TX>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&wcd9335 AIF1_CAP>;
 			};
 		};
 	};
@@ -946,6 +1017,71 @@
 				data-lanes = <1 2 3 4>;
 				link-frequencies = /bits/ 64 <349500000 300000000>;
 				remote-endpoint = <&csiphy2_ep>;
+			};
+		};
+	};
+};
+
+/* WCD9335 (Tasha) audio codec over SLIMBus (earpiece, internal mics, USB-C analog) */
+&soc {
+	slimbam: dma-controller@17184000 {
+		compatible = "qcom,bam-v1.7.0";
+		qcom,controlled-remotely;
+		reg = <0x17184000 0x32000>;
+		num-channels = <31>;
+		interrupts = <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>;
+		#dma-cells = <1>;
+		qcom,ee = <1>;
+		qcom,num-ees = <2>;
+	};
+
+	slim: slim-ngd@171c0000 {
+		compatible = "qcom,slim-ngd-v1.5.0";
+		reg = <0x171c0000 0x2c000>;
+		interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>;
+		dmas = <&slimbam 3>, <&slimbam 4>;
+		dma-names = "rx", "tx";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		status = "okay";
+
+		slim@1 {
+			reg = <1>;
+			#address-cells = <2>;
+			#size-cells = <0>;
+
+			tasha_ifd: tas-ifd@0,0 {
+				compatible = "slim217,1a0";
+				reg = <0 0>;
+			};
+
+			wcd9335: codec@1,0 {
+				compatible = "slim217,1a0";
+				reg = <1 0>;
+				slim-ifc-dev = <&tasha_ifd>;
+
+				#sound-dai-cells = <1>;
+
+				clock-names = "mclk", "slimbus";
+				clocks = <&rpmcc RPM_SMD_DIV_CLK1>,
+					 <&rpmcc RPM_SMD_LN_BB_CLK2>;
+
+				interrupt-parent = <&tlmm>;
+				interrupts = <54 IRQ_TYPE_LEVEL_HIGH>;
+				interrupt-names = "intr1";
+				interrupt-controller;
+				#interrupt-cells = <1>;
+
+				pinctrl-0 = <&wcd_intr_default>;
+				pinctrl-names = "default";
+
+				reset-gpios = <&tlmm 64 GPIO_ACTIVE_LOW>;
+
+				vdd-buck-supply = <&vreg_s4a_1p8>;
+				vdd-buck-sido-supply = <&vreg_s4a_1p8>;
+				vdd-tx-supply = <&vreg_s4a_1p8>;
+				vdd-rx-supply = <&vreg_s4a_1p8>;
+				vdd-io-supply = <&vreg_s4a_1p8>;
 			};
 		};
 	};
